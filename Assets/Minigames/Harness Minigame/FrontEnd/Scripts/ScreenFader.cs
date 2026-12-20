@@ -20,11 +20,11 @@ public class ScreenFader : MonoBehaviour
     public GameObject labelBand;       // dark strip behind the line
 
     [Header("Timing (seconds)")]
-    public float teleportOut = 0.25f;
-    public float teleportIn = 0.30f;
-    public float sceneOut = 0.45f;
-    public float sceneIn = 0.50f;
-    public float minHold = 0.45f;      // keep emblem + loading text visible cleanly after load
+    public float teleportOut = 0.18f;
+    public float teleportIn = 0.20f;
+    public float sceneOut = 0.22f;
+    public float sceneIn = 0.24f;
+    public float minHold = 0.18f;      // brief hold so emblem and loading text stay readable without feeling slow
 
     public bool Busy { get; private set; }
     public static bool IsTransitioning => Instance != null && Instance.Busy;
@@ -118,10 +118,10 @@ public class ScreenFader : MonoBehaviour
     {
         Busy = true;
         Show(skyStyle: false, null);
-        yield return Fade(0, 1, Mathf.Max(0.28f, teleportOut));
+        yield return Fade(0, 1, Mathf.Clamp(teleportOut, 0.14f, 0.22f));
         move?.Invoke();
         yield return null;
-        yield return Fade(1, 0, Mathf.Max(0.32f, teleportIn));
+        yield return Fade(1, 0, Mathf.Clamp(teleportIn, 0.16f, 0.24f));
         Hide();
         Busy = false;
     }
@@ -147,7 +147,7 @@ public class ScreenFader : MonoBehaviour
         queuedSceneText = null;
         Show(skyStyle: false, null);
         GameAudio.PlayTransitionIn();
-        yield return Fade(0, 1, Mathf.Max(0.30f, teleportOut));
+        yield return Fade(0, 1, Mathf.Clamp(teleportOut, 0.16f, 0.24f));
         whileCovered?.Invoke();
         yield return null;
         coverActive = false;
@@ -163,7 +163,7 @@ public class ScreenFader : MonoBehaviour
             yield break;
         }
 
-        yield return Fade(1, 0, Mathf.Max(0.45f, sceneIn));
+        yield return Fade(1, 0, Mathf.Clamp(sceneIn, 0.18f, 0.26f));
         Hide();
         Busy = false;
     }
@@ -204,7 +204,7 @@ public class ScreenFader : MonoBehaviour
         yield return null;
 
         float hold = 0f;
-        float holdTarget = Mathf.Max(0.38f, minHold);
+        float holdTarget = Mathf.Clamp(minHold, 0.12f, 0.20f);
         while (hold < holdTarget)
         {
             hold += Mathf.Min(Time.unscaledDeltaTime, 0.033f);
@@ -212,7 +212,7 @@ public class ScreenFader : MonoBehaviour
             yield return null;
         }
 
-        yield return Fade(1, 0, Mathf.Max(0.40f, sceneIn));
+        yield return Fade(1, 0, Mathf.Clamp(sceneIn, 0.18f, 0.26f));
         Hide();
         Busy = false;
     }
@@ -223,7 +223,7 @@ public class ScreenFader : MonoBehaviour
         Show(skyStyle: true, text);
         GameAudio.PlayTransitionIn();
         // pixel diamond wipe in covering the current scene
-        yield return Fade(0, 1, Mathf.Max(0.38f, sceneOut));
+        yield return Fade(0, 1, Mathf.Clamp(sceneOut, 0.18f, 0.24f));
 
         var op = SceneManager.LoadSceneAsync(scene);
         while (!op.isDone) { Animate(); yield return null; }
@@ -233,7 +233,7 @@ public class ScreenFader : MonoBehaviour
 
         // hold briefly with the bobbing nyp cloud emblem and loading text
         float hold = 0f;
-        float holdTarget = Mathf.Max(0.38f, minHold);
+        float holdTarget = Mathf.Clamp(minHold, 0.12f, 0.20f);
         while (hold < holdTarget)
         {
             hold += Mathf.Min(Time.unscaledDeltaTime, 0.033f);
@@ -241,7 +241,7 @@ public class ScreenFader : MonoBehaviour
             yield return null;
         }
 
-        yield return Fade(1, 0, Mathf.Max(0.42f, sceneIn));
+        yield return Fade(1, 0, Mathf.Clamp(sceneIn, 0.18f, 0.26f));
         Hide();
         Busy = false;
     }
@@ -309,7 +309,7 @@ public class ScreenFader : MonoBehaviour
             solid.SetMaterialDirty();
 
             float t = 0f;
-            float dur = Mathf.Max(0.28f, seconds);
+            float dur = Mathf.Max(0.14f, seconds);
             while (t < dur)
             {
                 // Clamp dt to 33ms so scene-load stalls NEVER skip the outward wipe!

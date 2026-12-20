@@ -264,8 +264,8 @@ public class CampusStoryDirector : MonoBehaviour
             new[]
             {
                 "Psst! Over here! Did Bez send you to help with BYTE?",
-                "I kinda locked myself out of the Server Room right when BYTE crashed, and Mr. Tan is right there.",
-                "Come talk to me by my spot when you are ready so I can fill you in!"
+                "I kinda locked myself out of the Server Room right when BYTE crashed, and Mr. Tan is guarding the door.",
+                "Come talk to me by my spot when you are ready — and keep an eye out for clues around the labs to make convincing Mr. Tan way easier!"
             });
 
         TryStationArrivalCheck(playerZone, playerPos, "Station - Harness Game", "Harness Game", "Pixel",
@@ -845,24 +845,24 @@ public class CampusStoryDirector : MonoBehaviour
 
     public static List<DialogueLine> GetNimbusFirstLobbyLines()
     {
-        // silent protagonist style conversation where nimbus reacts to player offering help
+        // silent protagonist style conversation where bez reacts to player offering help
         return new List<DialogueLine>
         {
             QuestNpcState.Line("Bez", "Oh, it is you from the hallway! Sorry about panicking earlier, I am Bez from the Cloud Computing Club."),
             QuestNpcState.Line("Bez", "Wait... you actually know a bit about computers and want to help us fix the showcase?"),
-            QuestNpcState.Line("Bez", "Seriously?! You are a lifesaver. Three stations broke around Level 3, plus Pixel's bonus website demo."),
-            QuestNpcState.Line("Bez", "Fix the three stations to bring the NYP Cloud back to 100 percent and unlock the Hall of Fame and your Open House e-certificate!"),
-            QuestNpcState.Line("Bez", "I unlocked all rooms in your top-left Quest and Teleport menu. Check around campus for clues too!")
+            QuestNpcState.Line("Bez", "Seriously?! You are a lifesaver. Four stations are down across Level 3 — help Ada, Denni, and Wei Li first, then Pixel can rebuild our booth website."),
+            QuestNpcState.Line("Bez", "Bring the NYP Cloud Network back to 100 percent and you will unlock the Hall of Fame plus your Open House e-certificate!"),
+            QuestNpcState.Line("Bez", "I unlocked the top-left Quest and Teleport menu so you can jump straight to each room. Look out for notes and clues around the labs too!")
         };
     }
 
     public static List<DialogueLine> GetNimbusEndingLines()
     {
-        // relieved ending wrap up played before nimbus finish triggers bonus and hall of fame
+        // relieved ending wrap up played before hall of fame choice
         return new List<DialogueLine>
         {
-            QuestNpcState.Line("Bez", "Wait... hold on. Look at the Cloud Network bar—everything is actually back at 100 percent?!"),
-            QuestNpcState.Line("Bez", "The booth screens, showcase videos, and BYTE are all running cleanly right before the crowds hit!"),
+            QuestNpcState.Line("Bez", "Wait... hold on. Look at the Cloud Network bar — everything is actually back at 100 percent?!"),
+            QuestNpcState.Line("Bez", "Algorithm Chef, Denni's showcase network, BYTE, and Pixel's booth website are all running cleanly right before the crowds hit!"),
             QuestNpcState.Line("Bez", "I cannot believe you pulled that off. I think I might actually get to take a nap after Open House."),
             QuestNpcState.Line("Bez", "Seriously, thank you so much for saving our showcase today. You definitely belong in NYP SIT!")
         };
@@ -879,7 +879,7 @@ public class CampusStoryDirector : MonoBehaviour
         return new List<DialogueLine>
         {
             QuestNpcState.Line("Bez", "Still catching my breath here! Open the top-left Quest menu to jump straight to any broken station."),
-            QuestNpcState.Line("Bez", "Fix the booth screens, showcase video, and BYTE first. Pixel's website needs all three back online.")
+            QuestNpcState.Line("Bez", "Help Ada, Denni, and Wei Li get their stations back up first — once those three are green, Pixel's booth website unlocks!")
         };
     }
 
@@ -911,7 +911,7 @@ public class CampusStoryDirector : MonoBehaviour
                 QuestNpcState.Line("Ada", "Welcome to the Course Advisor booth! I'm Ada, and I run Algorithm Chef."),
                 QuestNpcState.Line("Ada", "Visitors tell us what they like, and our algorithm recommends the NYP modules and careers that fit them."),
                 QuestNpcState.Line("Ada", "Since the storm hit, it's recommending Scuba Diving to future AI engineers. Not ideal."),
-                QuestNpcState.Line("Ada", "Read the student's profile, RECOMMEND the cards that fit their diploma and REJECT the rest. Ready to cook?")
+                QuestNpcState.Line("Ada", "You can glance at the lab whiteboard nearby for a quick refresher — otherwise, read each profile, RECOMMEND the matches, and REJECT the rest. Ready to cook?")
             },
             reentry: new List<DialogueLine>
             {
@@ -928,7 +928,7 @@ public class CampusStoryDirector : MonoBehaviour
             {
                 QuestNpcState.Line("Denni", "Awesome, you made it over to my desk! Just ignore the flashing red PCs behind me."),
                 QuestNpcState.Line("Denni", "My Open House video was halfway up to the cloud when a few lab PCs got hacked."),
-                QuestNpcState.Line("Denni", "If we don't slice every cable touching the hacked PCs, the whole lab network goes down."),
+                QuestNpcState.Line("Denni", "If we don't slice every cable touching the hacked PCs, the whole lab network goes down. Check the lab whiteboard if you want a quick tip!"),
                 QuestNpcState.Line("Denni", "Help me cut the hacked PCs loose and keep the healthy ones linked to the server?")
             },
             reentry: new List<DialogueLine>
@@ -946,12 +946,12 @@ public class CampusStoryDirector : MonoBehaviour
             {
                 QuestNpcState.Line("Wei Li", "Good, you came over. Keep it low, Mr. Tan is right down the hall by the Server Room."),
                 QuestNpcState.Line("Wei Li", "A huge Open House traffic storm jammed our AI servers, and my pass is stuck inside the lab."),
-                QuestNpcState.Line("Wei Li", "If Mr. Tan finds out I locked myself out of my own showcase, I am completely toast."),
+                QuestNpcState.Line("Wei Li", "Tip before you face him: look around the campus labs for my pass note, BYTE's crash printout, or the traffic spike chart — those clues make convincing Mr. Tan way easier!"),
                 QuestNpcState.Line("Wei Li", "Check BYTE's terminal over there first, then see if you can talk Mr. Tan into letting you reboot it!")
             },
             reentry: new List<DialogueLine>
             {
-                QuestNpcState.Line("Wei Li", "BYTE is at the terminal nearby and Mr. Tan is guarding the Server Room door. Please do not mention my pass.")
+                QuestNpcState.Line("Wei Li", "BYTE is at the terminal nearby and Mr. Tan is guarding the Server Room door. Grab any clues you spot around the map, and please do not mention my pass!")
             },
             done: new List<DialogueLine>
             {
@@ -1018,7 +1018,7 @@ public class CampusStoryDirector : MonoBehaviour
             locked: new List<DialogueLine>
             {
                 QuestNpcState.Line("Pixel", "Yeah, all the warning lights are blinking red and our booth site just says Error 503."),
-                QuestNpcState.Line("Pixel", "Nothing to stress yet though, my site depends on the screens, showcase video, and BYTE. Fix those three first!")
+                QuestNpcState.Line("Pixel", "Nothing to stress yet though — my site depends on Algorithm Chef, Denni's showcase network, and BYTE. Help them first, then come back to me!")
             },
             done: new List<DialogueLine>
             {
@@ -1088,7 +1088,7 @@ public class CampusStoryDirector : MonoBehaviour
         }
         else
         {
-            text = "Sticky notes cover the lab whiteboard: The cloud is real computers in data centres over the internet. Upload once, open on any device!";
+            text = "Sticky notes cover the lab whiteboard: VPC Firewall rule — isolate every hacked PC completely, and reroute a clean bypass cable so healthy PCs stay linked to the cloud server!";
         }
         return new List<DialogueLine>
         {

@@ -178,6 +178,7 @@ public class CutTheWiresGame : MonoBehaviour
     CutTheWiresLevels.LevelDef[] levels;
     int currentLevel;
     readonly bool[] levelCleared = new bool[5];
+    readonly bool[] levelHintEarned = new bool[5];
     int cutsLeft;
     int addsLeft;
     bool levelTouched;
@@ -897,8 +898,10 @@ public class CutTheWiresGame : MonoBehaviour
         pointerDown = false;
         draggingSlice = false;
         levelIdleTimer = 0f;
-        hintSlidIn = false;
-        if (hintSlideHost != null) hintSlideHost.anchoredPosition = new Vector2(280f, -132f);
+        // keep hint button visible after reset if player already earned it on this level
+        bool keepHintVisible = levelHintEarned[currentLevel];
+        hintSlidIn = keepHintVisible;
+        if (hintSlideHost != null) hintSlideHost.anchoredPosition = new Vector2(keepHintVisible ? -24f : 280f, -132f);
         if (swipeTrail != null) swipeTrail.ClearTrail();
 
         levelLabelText.text = lv.headerLabel;
@@ -1266,6 +1269,7 @@ public class CutTheWiresGame : MonoBehaviour
             if (!hintSlidIn && levelIdleTimer >= HintSlideDelay)
             {
                 hintSlidIn = true;
+                levelHintEarned[currentLevel] = true;
                 StartCoroutine(SlideHintRoutine(-24f, 0.34f));
             }
         }
@@ -1952,11 +1956,114 @@ public class CutTheWiresGame : MonoBehaviour
 
         bool canCutAny = cutsLeft > 0 && HasAnySolidWire();
         bool canAddAny = addsLeft > 0 && HasAnyGhostWire();
-        if (!canCutAny && !canAddAny)
+        bool solvable = CanStillSolveCurrentLevel();
+        if ((!canCutAny && !canAddAny) || !solvable)
         {
-            TriggerOutOfMovesNudge();
+            string msg = (!canCutAny && !canAddAny)
+                ? "Out of moves \u2014 tap Reset to retry"
+                : "Can't solve from here \u2014 tap Reset to retry";
+            TriggerOutOfMovesNudge(msg);
             PlaySfx(buzzClip, 0.55f);
         }
+    }
+
+    // checks if the remaining cuts and adds can still isolate all hacked pcs and connect all healthy pcs
+    bool CanStillSolveCurrentLevel()
+    {
+        var hackedIds = new HashSet<string>();
+        var healthyIds = new List<string>();
+        string serverId = null;
+
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            var nd = nodes[i].def;
+            if (nd.isHacked) hackedIds.Add(nd.id);
+            else
+            {
+                healthyIds.Add(nd.id);
+                if (nd.isServer) serverId = nd.id;
+            }
+        }
+
+        if (string.IsNullOrEmpty(serverId)) return false;
+
+        int requiredCuts = 0;
+        var safeSolid = new List<WireRuntime>();
+        var safeGhosts = new List<WireRuntime>();
+
+        for (int i = 0; i < wires.Count; i++)
+        {
+            var w = wires[i];
+            bool touchesHacked = hackedIds.Contains(w.a) || hackedIds.Contains(w.b);
+            if (w.isSolid && !w.isCut)
+            {
+                if (touchesHacked)
+                {
+                    // player added wires cannot be cut so touching a hacked pc makes it unsolvable
+                    if (w.isAddedByPlayer) return false;
+                    requiredCuts++;
+                }
+                else
+                {
+                    safeSolid.Add(w);
+                }
+            }
+            else if (w.isGhost && !w.isSolid && !w.isDrawing && !touchesHacked)
+            {
+                safeGhosts.Add(w);
+            }
+        }
+
+        if (requiredCuts > cutsLeft) return false;
+
+        return CanConnectHealthyWithGhosts(serverId, healthyIds, safeSolid, safeGhosts, 0, addsLeft);
+    }
+
+    bool CanConnectHealthyWithGhosts(
+        string serverId,
+        List<string> healthyIds,
+        List<WireRuntime> currentEdges,
+        List<WireRuntime> safeGhosts,
+        int startIdx,
+        int remainingAdds)
+    {
+        if (AreAllHealthyReachable(serverId, healthyIds, currentEdges)) return true;
+        if (remainingAdds <= 0) return false;
+
+        for (int i = startIdx; i < safeGhosts.Count; i++)
+        {
+            currentEdges.Add(safeGhosts[i]);
+            bool ok = CanConnectHealthyWithGhosts(serverId, healthyIds, currentEdges, safeGhosts, i + 1, remainingAdds - 1);
+            currentEdges.RemoveAt(currentEdges.Count - 1);
+            if (ok) return true;
+        }
+        return false;
+    }
+
+    static bool AreAllHealthyReachable(string serverId, List<string> healthyIds, List<WireRuntime> edges)
+    {
+        var visited = new HashSet<string> { serverId };
+        var queue = new Queue<string>();
+        queue.Enqueue(serverId);
+
+        while (queue.Count > 0)
+        {
+            string curr = queue.Dequeue();
+            for (int i = 0; i < edges.Count; i++)
+            {
+                var e = edges[i];
+                string next = null;
+                if (e.a == curr) next = e.b;
+                else if (e.b == curr) next = e.a;
+                if (next != null && visited.Add(next)) queue.Enqueue(next);
+            }
+        }
+
+        for (int i = 0; i < healthyIds.Count; i++)
+        {
+            if (!visited.Contains(healthyIds[i])) return false;
+        }
+        return true;
     }
 
     bool HasAnySolidWire()
@@ -1971,12 +2078,12 @@ public class CutTheWiresGame : MonoBehaviour
         return false;
     }
 
-    void TriggerOutOfMovesNudge()
+    void TriggerOutOfMovesNudge(string message = null)
     {
         outOfMovesActive = true;
         if (nudgeText != null)
         {
-            nudgeText.text = "Out of moves \u2014 tap Reset to retry";
+            nudgeText.text = string.IsNullOrEmpty(message) ? "Out of moves \u2014 tap Reset to retry" : message;
             nudgeText.gameObject.SetActive(true);
         }
         if (resetButtonObj != null && !resetButtonObj.activeSelf)
@@ -2115,6 +2222,17 @@ public class CutTheWiresGame : MonoBehaviour
     void ShowHint()
     {
         if (InputLocked || tutorialActive) return;
+
+        // remind player to reset instead of glowing wires when out of moves or already stuck
+        if (outOfMovesActive || (cutsLeft <= 0 && addsLeft <= 0) || !CanStillSolveCurrentLevel())
+        {
+            hintActive = false;
+            foreach (var w in wires) w.isHintTarget = false;
+            TriggerOutOfMovesNudge("No moves left to fix this \u2014 tap Reset to retry!");
+            PlaySfx(buzzClip, 0.55f);
+            return;
+        }
+
         hintActive = true;
         var lv = levels[currentLevel];
 
@@ -2123,8 +2241,8 @@ public class CutTheWiresGame : MonoBehaviour
 
         foreach (var w in wires)
         {
-            w.isHintTarget = (w.isSolid && !w.isCut && hintCutSet.Contains(w.key))
-                || (w.isGhost && !w.isSolid && hintAddSet.Contains(w.key));
+            w.isHintTarget = (cutsLeft > 0 && w.isSolid && !w.isCut && hintCutSet.Contains(w.key))
+                || (addsLeft > 0 && w.isGhost && !w.isSolid && hintAddSet.Contains(w.key));
         }
 
         if (nudgeText != null && !outOfMovesActive)

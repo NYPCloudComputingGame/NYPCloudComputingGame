@@ -267,7 +267,7 @@ public class QuestPanelUI : MonoBehaviour
         CampusStoryDirector.DismissQuestOpenPrompt();
         if (!CampusStoryDirector.IsFullTeleportUnlocked)
         {
-            Flash(row, "Talk to Nimbus in the lobby first!");
+            Flash(row, "Talk to Bez in the lobby first!");
             return;
         }
         var qm = QuestManager.Instance;
