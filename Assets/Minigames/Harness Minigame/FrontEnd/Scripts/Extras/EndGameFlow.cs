@@ -60,6 +60,10 @@ public class EndGameFlow : MonoBehaviour
 
     public static void TeleportToNimbus()
     {
+        // hide quest menu before starting the teleport wipe just like clicking a quest row
+        var qp = FindFirstObjectByType<QuestPanelUI>(FindObjectsInactive.Include);
+        if (qp != null) qp.CollapseForTeleport();
+
         var nav = QuestNavigator.Instance;
         var area = MapArea.ForQuest(MeetNimbus);
         if (area != null)

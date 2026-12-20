@@ -332,6 +332,12 @@ public class QuestPanelUI : MonoBehaviour
         if (ScreenFader.IsTransitioning || (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning)) return;
         SetCollapsed(true, false);
     }
+
+    // collapses quest panel immediately before teleporting from external buttons like go to bez
+    public void CollapseForTeleport()
+    {
+        SetCollapsed(true, false);
+    }
     public void Expand()
     {
         if (ScreenFader.IsTransitioning || (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning)) return;
