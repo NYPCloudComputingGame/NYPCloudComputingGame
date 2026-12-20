@@ -45,8 +45,10 @@ public class LLM_Minigame_TrustMeter : MonoBehaviour
         {
             // size floating trust delta number bold and clear next to mr tan
             changeNumberText.enableAutoSizing = false;
-            changeNumberText.fontSize = 62f;
+            changeNumberText.fontSize = 68f;
             changeNumberText.fontStyle = FontStyles.Bold;
+            changeNumberText.textWrappingMode = TextWrappingModes.NoWrap;
+            changeNumberText.overflowMode = TextOverflowModes.Overflow;
             textDefaultPos = changeNumberText.rectTransform.anchoredPosition;
             Color c = changeNumberText.color;
             c.a = 0f;
@@ -135,6 +137,7 @@ public class LLM_Minigame_TrustMeter : MonoBehaviour
             c.a = 0f;
             changeNumberText.color = c;
             changeNumberText.rectTransform.anchoredPosition = textDefaultPos;
+            changeNumberText.rectTransform.localScale = Vector3.one;
         }
     }
 
@@ -174,37 +177,45 @@ public class LLM_Minigame_TrustMeter : MonoBehaviour
     {
         bool isGain = delta > 0f;
         changeNumberText.enableAutoSizing = false;
-        changeNumberText.fontSize = Mathf.Min(changeNumberText.fontSize, 32f);
+        // keep the floating trust change number big and unclipped
+        changeNumberText.fontSize = 68f;
+        changeNumberText.fontStyle = FontStyles.Bold;
+        changeNumberText.textWrappingMode = TextWrappingModes.NoWrap;
+        changeNumberText.overflowMode = TextOverflowModes.Overflow;
         changeNumberText.text = isGain ? "+" + Mathf.RoundToInt(delta) : Mathf.RoundToInt(delta).ToString();
         changeNumberText.color = isGain ? gainColor : loseColor;
 
         RectTransform textRect = changeNumberText.rectTransform;
         textRect.anchoredPosition = textDefaultPos;
+        textRect.localScale = Vector3.one * 0.7f;
 
         Color textColor = changeNumberText.color;
 
-        float fadeInTime = 0.1f;
+        float fadeInTime = 0.14f;
         float timer = 0f;
         while (timer < fadeInTime)
         {
             timer += Time.deltaTime;
-            textColor.a = Mathf.Lerp(0f, 1f, timer / fadeInTime);
+            float p = Mathf.Clamp01(timer / fadeInTime);
+            textColor.a = Mathf.Lerp(0f, 1f, p);
             changeNumberText.color = textColor;
+            textRect.localScale = Vector3.Lerp(Vector3.one * 0.7f, Vector3.one * 1.15f, p);
             yield return null;
         }
 
         textColor.a = 1f;
         changeNumberText.color = textColor;
+        textRect.localScale = Vector3.one;
 
-        float fadeOutTime = 0.65f;
+        float fadeOutTime = 0.9f;
         timer = 0f;
         Vector2 startPos = textDefaultPos;
-        Vector2 endPos = new Vector2(textDefaultPos.x, textDefaultPos.y + floatDistance);
+        Vector2 endPos = new Vector2(textDefaultPos.x, textDefaultPos.y + Mathf.Max(floatDistance, 48f));
 
         while (timer < fadeOutTime)
         {
             timer += Time.deltaTime;
-            float progress = timer / fadeOutTime;
+            float progress = Mathf.Clamp01(timer / fadeOutTime);
 
             textColor.a = Mathf.Lerp(1f, 0f, progress);
             changeNumberText.color = textColor;
@@ -216,5 +227,6 @@ public class LLM_Minigame_TrustMeter : MonoBehaviour
         textColor.a = 0f;
         changeNumberText.color = textColor;
         textRect.anchoredPosition = textDefaultPos;
+        textRect.localScale = Vector3.one;
     }
 }

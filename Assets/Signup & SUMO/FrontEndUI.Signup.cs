@@ -12,6 +12,7 @@ public partial class FrontEndUI
     // ---------------- sign-up pop-up during the game ----------------
     void OnSceneLoaded(Scene s, LoadSceneMode m)
     {
+        HandleMainMenuSceneLoaded(s);
         if (isActiveAndEnabled) StartCoroutine(CheckSoon());
     }
 
@@ -65,6 +66,7 @@ public partial class FrontEndUI
         if (signupTitle) signupTitle.text = title;
         if (signupReason) signupReason.text = reason;
         BlockPlayer(true);
+        if (mainMenuRevamped) RefreshRailAuthState();
         ShowSignup();
     }
 

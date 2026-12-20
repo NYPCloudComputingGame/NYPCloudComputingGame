@@ -48,6 +48,43 @@ public static class FrontEndBuilder
             else if (f.StartsWith("btn_blank")) ti.spriteBorder = new Vector4(4, 4, 4, 4);
             ti.SaveAndReimport();
         }
+        ImportMainMenuAssets();
+    }
+
+    // applies crisp point filter and mirror wrap to main menu backgrounds and icons
+    [MenuItem("Tools/Front End/Import Main Menu Assets")]
+    public static void ImportMainMenuAssets()
+    {
+        const string menuRoot = "Assets/Resources/MainMenu";
+        if (!AssetDatabase.IsValidFolder(menuRoot)) return;
+        foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { menuRoot }))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti == null) continue;
+            string f = Path.GetFileNameWithoutExtension(path);
+            if (f == "cloudBGMain")
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.wrapMode = TextureWrapMode.Mirror;
+                ti.maxTextureSize = 2048;
+            }
+            else
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.maxTextureSize = (f == "buildingBGMain" || f.StartsWith("preview_")) ? 4096 : 512;
+                if (f.StartsWith("menu_btn_") || f == "menu_panel_frame") ti.spriteBorder = new Vector4(5, 5, 5, 5);
+                else if (f == "menu_input_bg") ti.spriteBorder = new Vector4(4, 4, 4, 4);
+                else if (f.StartsWith("menu_scroll_")) ti.spriteBorder = new Vector4(3, 3, 3, 3);
+                else ti.spriteBorder = Vector4.zero;
+            }
+            ti.filterMode = f.StartsWith("preview_") ? FilterMode.Bilinear : FilterMode.Point;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
+            ti.mipmapEnabled = false;
+            ti.SaveAndReimport();
+        }
     }
 
     // ============================================================ build

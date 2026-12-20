@@ -21,7 +21,8 @@ public static class AccountManager
     public static Account Current { get; private set; }
     public static bool IsGuest { get; private set; }
     public static bool LoggedIn => Current != null;
-    public static string DisplayName => LoggedIn ? Current.name : "Guest";
+    // always show guest during standalone main menu quick play
+    public static string DisplayName => (QuestNavigator.LaunchedFromMainMenu || !LoggedIn) ? "Guest" : Current.name;
 
     static AccountList Load()
     {

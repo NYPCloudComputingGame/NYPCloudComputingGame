@@ -525,6 +525,8 @@ public class DialogueManager : MonoBehaviour
             return;
 
         lastAdvanceFrame = Time.frameCount;
+        // play dialogue advance blip for any valid advance input including e f space click or tap
+        GameAudio.PlayDialogueAdvance();
         if (isTyping)
             CompleteSentenceInstantly();
         else

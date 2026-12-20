@@ -1,7 +1,8 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// "BACK TO MAP" button on the shared HUD: only shows inside minigame scenes.
+// shared bottom left exit button shown inside minigame scenes
 public class BackToMapButton : MonoBehaviour
 {
     public GameObject button;
@@ -16,16 +17,28 @@ public class BackToMapButton : MonoBehaviour
     {
         var nav = QuestNavigator.Instance;
         var scene = SceneManager.GetActiveScene().name;
-        if (button != null) button.SetActive(nav != null && scene != nav.mapSceneName && System.Array.IndexOf(hideInScenes, scene) < 0);
+        bool fromMenu = QuestNavigator.LaunchedFromMainMenu;
+        bool inMinigame = nav != null && scene != nav.mapSceneName;
+        bool hidden = !fromMenu && System.Array.IndexOf(hideInScenes, scene) >= 0;
+        if (button != null)
+        {
+            button.SetActive(inMinigame && !hidden);
+            var lbl = button.GetComponentInChildren<TMP_Text>(true);
+            if (lbl != null) lbl.text = fromMenu ? "< BACK TO MENU" : "< BACK TO MAP";
+        }
     }
 
-    // ask the player to confirm before leaving any minigame back to the map
+    // ask the player to confirm before leaving any minigame
     public void Click()
     {
         if (OHPopup.IsOpen) return;
+        bool fromMenu = QuestNavigator.LaunchedFromMainMenu;
+        string body = fromMenu
+            ? "Leave this minigame and head back to the main menu?"
+            : "Leave this minigame and head back to the map?\n\nAny unfinished progress in here won't be saved.";
         OHPopup.Ask(
             "ARE YOU SURE?",
-            "Leave this minigame and head back to the map?\n\nAny unfinished progress in here won't be saved.",
+            body,
             "Yes, go back",
             "Stay",
             () => QuestNavigator.ExitToMap(),

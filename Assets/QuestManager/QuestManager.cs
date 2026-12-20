@@ -88,6 +88,9 @@ public class QuestManager : MonoBehaviour
     // ---------------- completing ----------------
     public void CompleteQuest(string questName)
     {
+        // never mark or save quest progress during main menu quick play
+        if (QuestNavigator.LaunchedFromMainMenu) return;
+
         Quest q = quests.Find(x => x.questName == questName);
 
         if (q == null)

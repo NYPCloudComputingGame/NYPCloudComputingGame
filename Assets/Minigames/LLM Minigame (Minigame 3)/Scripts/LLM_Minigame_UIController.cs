@@ -211,7 +211,7 @@ public class LLM_Minigame_UIController : MonoBehaviour
                     onRestartChosen?.Invoke();
             });
             var lbl = winRestartButton.GetComponentInChildren<TMP_Text>(true);
-            if (lbl != null) lbl.text = "BACK TO MAP";
+            if (lbl != null) lbl.text = QuestNavigator.LaunchedFromMainMenu ? "BACK TO MENU" : "BACK TO MAP";
         }
 
         for (int i = 0; i < presetButtons.Length; i++)
@@ -812,7 +812,7 @@ public class LLM_Minigame_UIController : MonoBehaviour
             var lbl = winRestartButton.GetComponentInChildren<TMP_Text>(true);
             if (lbl != null)
             {
-                lbl.text = "BACK TO MAP";
+                lbl.text = QuestNavigator.LaunchedFromMainMenu ? "BACK TO MENU" : "BACK TO MAP";
                 lbl.enableAutoSizing = false;
                 lbl.fontSize = 24f;
             }

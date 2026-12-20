@@ -119,6 +119,7 @@ public class GameAudio : MonoBehaviour
 
     public static void PlayClick() { if (Instance) Instance.Play(Instance.uiClick, 0.55f, Random.Range(0.97f, 1.03f)); }
     public static void PlayInteract() { if (Instance) Instance.Play(Instance.interact, 0.38f, 1f); }
+    public static void PlayDialogueAdvance() { if (Instance) Instance.Play(Instance.dialogueBlip, 0.42f, 1f); }
     public static void PlayTransitionIn() { if (Instance) Instance.Play(Instance.teleport, 0.36f, 0.94f); }
     public static void PlayTransitionOut() { if (Instance) Instance.Play(Instance.teleport, 0.30f, 1.12f); }
 
@@ -137,22 +138,23 @@ public class GameAudio : MonoBehaviour
     {
         string scene = SceneManager.GetActiveScene().name;
 
-        // ui button clicks across all scenes including minigames and pause menu
-        if (PointerPressed(out Vector2 pos) && System.Array.IndexOf(clickOffInScenes, scene) < 0 && OverButton(pos))
+        // ui button clicks across scenes only when input is not locked by animation or transition
+        if (!ScreenFader.IsTransitioning && !FrontEndUI.IsMenuInputLocked
+            && PointerPressed(out Vector2 pos) && System.Array.IndexOf(clickOffInScenes, scene) < 0 && OverButton(pos))
             PlayClick();
 
         // play click when toggling pause menu with escape key
 #if ENABLE_INPUT_SYSTEM
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !TypingGuard.IsTyping)
+        if (!ScreenFader.IsTransitioning && !FrontEndUI.IsMenuInputLocked
+            && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !TypingGuard.IsTyping)
             PlayClick();
 #endif
 
-        // E: interact with something / advance dialogue
+        // interact sound when pressing e on a world target outside dialogue
         if (InteractPressed())
         {
             var dm = DialogueManager.Instance;
-            if (dm != null && dm.IsDialogueRunning) Play(dialogueBlip, 0.42f, 1f);
-            else
+            if (dm == null || !dm.IsDialogueRunning)
             {
                 var player = GameObject.FindWithTag("Player");
                 var pi = player != null ? player.GetComponent<PlayerInteraction>() : null;
