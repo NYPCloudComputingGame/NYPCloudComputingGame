@@ -93,6 +93,7 @@ public partial class FrontEndUI
     bool menuAnimating;
     bool introPlaying;
     float skipBlockInputUntil;
+    public static bool IsMenuInputLocked => Instance != null && (Instance.introPlaying || Instance.menuAnimating || Time.unscaledTime < Instance.skipBlockInputUntil);
     MenuWindow activeWindow = MenuWindow.None;
     Coroutine slideRoutine;
     Coroutine railIntroRoutine;
@@ -784,8 +785,6 @@ public partial class FrontEndUI
             if (menuSfxVal != null) menuSfxVal.text = Mathf.RoundToInt(v * 100f) + "%";
         });
 
-        BuildWindowActionButton(root, "TEST SFX", sprMenuBtnSecondary, MenuNavySlot, MenuCream, () => GameAudio.PlayClick(), 64f);
-
         return root.gameObject;
     }
 
@@ -1062,7 +1061,7 @@ public partial class FrontEndUI
         {
             case MenuWindow.Login: ideal = new Vector2(640f, 620f); break;
             case MenuWindow.Signup: ideal = new Vector2(680f, 820f); break;
-            case MenuWindow.Settings: ideal = new Vector2(640f, 520f); break;
+            case MenuWindow.Settings: ideal = new Vector2(640f, 440f); break;
             case MenuWindow.LogoutConfirm: ideal = new Vector2(600f, 390f); break;
             case MenuWindow.Minigames: ideal = new Vector2(1080f, 760f); break;
             case MenuWindow.Credits: ideal = new Vector2(980f, 840f); break;
@@ -1580,16 +1579,7 @@ public partial class FrontEndUI
 
     static void AttachMenuHoverSfx(GameObject go)
     {
-        if (go == null) return;
-        var trigger = go.GetComponent<EventTrigger>();
-        if (trigger == null) trigger = go.AddComponent<EventTrigger>();
-        var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        entry.callback.AddListener(_ =>
-        {
-            var ga = GameAudio.Instance;
-            if (ga != null && ga.uiClick != null) ga.Play(ga.uiClick, 0.18f, 1.22f);
-        });
-        trigger.triggers.Add(entry);
+        // hover sound disabled so audio only plays on real clicks
     }
 
     static RectTransform CreateMenuRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos)
