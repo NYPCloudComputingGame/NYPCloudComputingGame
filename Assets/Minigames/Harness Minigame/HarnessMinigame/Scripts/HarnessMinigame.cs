@@ -79,6 +79,10 @@ public class HarnessMinigame : MonoBehaviour
     GameObject activePanel;
     AudioSource sfxSource;
     AudioClip sfxScan, sfxSuccess, sfxWrong;
+    Image phoneFlashOverlay;
+    RectTransform previewCalloutRect;
+    TMP_Text previewCalloutText;
+    Image previewCalloutBg;
 
     readonly string[] topicText =
     {
@@ -398,6 +402,7 @@ public class HarnessMinigame : MonoBehaviour
     public void GoToBuilder()
     {
         if (dialogueActive || transitioning) return;
+        ShuffleBuilderRows();
         ResetRowVisuals(roleCards, -1, "normal");
         ResetRowVisuals(briefCards, -1, "normal");
         ResetRowVisuals(rulesCards, -1, "normal");
@@ -405,6 +410,7 @@ public class HarnessMinigame : MonoBehaviour
         generating = false;
         if (phoneScreen) phoneScreen.sprite = screenEmpty;
         if (checklistText) checklistText.text = "";
+        if (previewCalloutRect != null) previewCalloutRect.gameObject.SetActive(false);
         if (generateButton) generateButton.SetActive(true);
         if (builderContinueButton) builderContinueButton.SetActive(false);
         if (builderHintButtonRect != null) builderHintButtonRect.gameObject.SetActive(true);
@@ -417,6 +423,118 @@ public class HarnessMinigame : MonoBehaviour
                 PlayPixelDialogue(BuilderTipLines, null, "Pixel tells you to pick one Role, one Brief, and one Rules card, then press Generate.");
             }
         });
+    }
+
+    // shuffles the three columns in each builder row so players cannot win by spamming one side
+    void ShuffleBuilderRows()
+    {
+        int colRole = ShuffleCardRow(roleCards, -1);
+        int colBrief = ShuffleCardRow(briefCards, colRole);
+        ShuffleCardRow(rulesCards, colBrief);
+    }
+
+    static int ShuffleCardRow(Image[] cards, int avoidLeftmostIfSame)
+    {
+        if (cards == null || cards.Length < 3) return 0;
+        Vector2[] slots = new Vector2[cards.Length];
+        for (int i = 0; i < cards.Length; i++)
+        {
+            if (cards[i] == null) return 0;
+            slots[i] = cards[i].rectTransform.anchoredPosition;
+        }
+        // sort slots left to right so column indices are consistent
+        Array.Sort(slots, (a, b) => a.x.CompareTo(b.x));
+
+        int[] perm = { 0, 1, 2 };
+        for (int tries = 0; tries < 8; tries++)
+        {
+            for (int i = perm.Length - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                int tmp = perm[i];
+                perm[i] = perm[j];
+                perm[j] = tmp;
+            }
+            if (avoidLeftmostIfSame < 0 || perm[0] != avoidLeftmostIfSame) break;
+        }
+
+        for (int i = 0; i < cards.Length; i++)
+        {
+            cards[i].rectTransform.anchoredPosition = slots[perm[i]];
+        }
+        return perm[0];
+    }
+
+    void EnsurePhonePreviewFx()
+    {
+        if (phoneScreen == null) return;
+        if (phoneFlashOverlay == null)
+        {
+            var go = new GameObject("PhoneFlashOverlay", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(phoneScreen.rectTransform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            phoneFlashOverlay = go.GetComponent<Image>();
+            phoneFlashOverlay.color = new Color(1f, 1f, 1f, 0f);
+            phoneFlashOverlay.raycastTarget = false;
+        }
+
+        if (previewCalloutRect == null)
+        {
+            var cGo = new GameObject("PreviewChangeCallout", typeof(RectTransform), typeof(Image));
+            cGo.transform.SetParent(phoneScreen.rectTransform, false);
+            previewCalloutRect = (RectTransform)cGo.transform;
+            previewCalloutRect.anchorMin = new Vector2(0.5f, 0f);
+            previewCalloutRect.anchorMax = new Vector2(0.5f, 0f);
+            previewCalloutRect.pivot = new Vector2(0.5f, 0f);
+            previewCalloutRect.anchoredPosition = new Vector2(0f, 12f);
+            previewCalloutRect.sizeDelta = new Vector2(304f, 44f);
+            previewCalloutBg = cGo.GetComponent<Image>();
+            previewCalloutBg.color = new Color32(20, 27, 46, 236);
+            previewCalloutBg.raycastTarget = false;
+
+            var tGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+            tGo.transform.SetParent(previewCalloutRect, false);
+            var tRt = (RectTransform)tGo.transform;
+            tRt.anchorMin = Vector2.zero;
+            tRt.anchorMax = Vector2.one;
+            tRt.offsetMin = new Vector2(8f, 4f);
+            tRt.offsetMax = new Vector2(-8f, -4f);
+            previewCalloutText = tGo.GetComponent<TextMeshProUGUI>();
+            if (checklistText != null && checklistText.font != null) previewCalloutText.font = checklistText.font;
+            previewCalloutText.fontSize = 18f;
+            previewCalloutText.fontStyle = FontStyles.Bold;
+            previewCalloutText.alignment = TextAlignmentOptions.Center;
+            previewCalloutText.raycastTarget = false;
+            cGo.SetActive(false);
+        }
+    }
+
+    IEnumerator FlashPhoneScreenRoutine(Color flashCol)
+    {
+        EnsurePhonePreviewFx();
+        if (phoneFlashOverlay == null) yield break;
+        float dur = 0.28f;
+        float t = 0f;
+        while (t < dur && phoneFlashOverlay != null)
+        {
+            t += Time.unscaledDeltaTime;
+            float a = (1f - Mathf.Clamp01(t / dur)) * 0.72f;
+            phoneFlashOverlay.color = new Color(flashCol.r, flashCol.g, flashCol.b, a);
+            yield return null;
+        }
+        if (phoneFlashOverlay != null) phoneFlashOverlay.color = new Color(flashCol.r, flashCol.g, flashCol.b, 0f);
+    }
+
+    string DescribePreviewChange(bool roleOk, bool briefOk, bool rulesOk)
+    {
+        if (roleOk && briefOk && rulesOk) return "CLEAN MOBILE LAYOUT!";
+        if (!rulesOk) return rules == 2 ? "GIANT FLASHY CLUTTER!" : "BROKEN MOBILE LAYOUT!";
+        if (!briefOk) return brief == 2 ? "WRONG: ONLINE SHOP!" : "MISSING BOOTH INFO!";
+        return role == 1 ? "DRAMATIC POET TEXT!" : "STIFF GENERIC TEXT!";
     }
 
     public void GoToRecap()
@@ -571,10 +689,23 @@ public class HarnessMinigame : MonoBehaviour
 
         int page = role * 9 + brief * 3 + rules;
         if (phoneScreen && pages != null && page < pages.Length) phoneScreen.sprite = pages[page];
-        if (phoneFrameRect != null) StartCoroutine(PopScaleRoutine(phoneFrameRect, 0.20f));
         generating = false;
 
         bool roleOk = role == 0, briefOk = brief == 0, rulesOk = rules == 0;
+        bool allOk = roleOk && briefOk && rulesOk;
+
+        // crisp flash and pop payoff highlighting what changed in the generated phone page
+        EnsurePhonePreviewFx();
+        StartCoroutine(FlashPhoneScreenRoutine(allOk ? new Color32(95, 255, 180, 255) : new Color32(255, 224, 130, 255)));
+        if (phoneFrameRect != null) StartCoroutine(PopScaleRoutine(phoneFrameRect, 0.24f));
+        if (previewCalloutRect != null && previewCalloutText != null)
+        {
+            previewCalloutText.text = DescribePreviewChange(roleOk, briefOk, rulesOk);
+            previewCalloutText.color = allOk ? new Color32(61, 220, 151, 255) : new Color32(255, 210, 95, 255);
+            previewCalloutRect.gameObject.SetActive(true);
+            StartCoroutine(PopScaleRoutine(previewCalloutRect, 0.22f));
+        }
+
         ResetRowVisuals(roleCards, role, roleOk ? "correct" : "wrong");
         ResetRowVisuals(briefCards, brief, briefOk ? "correct" : "wrong");
         ResetRowVisuals(rulesCards, rules, rulesOk ? "correct" : "wrong");
@@ -585,6 +716,7 @@ public class HarnessMinigame : MonoBehaviour
                 Mark(briefOk) + " Booth info   " +
                 Mark(roleOk) + " Friendly   " +
                 Mark(rulesOk) + " Mobile";
+            StartCoroutine(PopScaleRoutine(checklistText.rectTransform, 0.20f));
         }
 
         if (roleOk && briefOk && rulesOk)

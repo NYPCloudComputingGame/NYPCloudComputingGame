@@ -3,16 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-// After the 3 required quests: a card says "meet Nimbus in the lobby" (with the guide path to Nimbus).
-// Finishing the chat with Nimbus:
-//   1. "Play the bonus Harness Game?"  (skipped if they already did it)
-//        Yes -> opens the Harness Game; back on the map afterwards -> question 2
-//        No  -> question 2
-//   2. "Explore the courses?"
-//        Yes -> Hall of Fame: the quest list shows the 5 courses (click = jump into that room + course card),
-//               no teleporting out, 3-minute timer, then the game resets for the next visitor
-//        No  -> "Thanks for playing" and the game resets
-// Created automatically (lives across scenes). QuestNavigator.FinishQuest sets PendingAsk.
+// after all four required quests reach 100 percent players meet bez in the lobby then enter hall of fame or log out
 public class EndGameFlow : MonoBehaviour
 {
     public static EndGameFlow Instance { get; private set; }
@@ -69,6 +60,10 @@ public class EndGameFlow : MonoBehaviour
 
     public static void TeleportToNimbus()
     {
+        // hide quest menu before starting the teleport wipe just like clicking a quest row
+        var qp = FindFirstObjectByType<QuestPanelUI>(FindObjectsInactive.Include);
+        if (qp != null) qp.CollapseForTeleport();
+
         var nav = QuestNavigator.Instance;
         var area = MapArea.ForQuest(MeetNimbus);
         if (area != null)
@@ -94,42 +89,11 @@ public class EndGameFlow : MonoBehaviour
     IEnumerator AskChoice()
     {
         yield return new WaitForSecondsRealtime(0.3f);
-        if (BonusLeft()) AskBonus(); else AskCourses();
+        // all four quests including harness are already complete so go straight to hall of fame choice
+        AskCourses();
     }
 
-    static bool BonusLeft()
-    {
-        var qm = QuestManager.Instance;
-        return qm != null && qm.quests.Exists(q => QuestManager.IsOptional(q) && !q.completed && qm.IsUnlocked(q));
-    }
-
-    // 1. the optional Harness Game
-    void AskBonus()
-    {
-        // teleport player to the harness room instead of launching the minigame directly
-        OHPopup.Ask("BONUS GAME?",
-            "Thanks for saving the Open House!\n\n" +
-            "Want to visit Pixel for the bonus <b>Harness Game</b>? You brief an AI to rebuild the booth website - it's optional.",
-            "Go to Harness Room", "No thanks",
-            () =>
-            {
-                BonusAccepted = true;
-                var nav = QuestNavigator.Instance;
-                var area = MapArea.ForQuest("Harness Game");
-                if (area != null)
-                {
-                    PlayerTeleport.To(area.SpawnPosition, area.areaName, true);
-                    if (nav != null) nav.Track("Harness Game");
-                }
-                else if (nav != null)
-                {
-                    nav.GoToQuest("Harness Game");
-                }
-            },
-            () => StartCoroutine(AfterPopup(AskCourses)));
-    }
-
-    // show hall of fame or end game choice after nimbus ending talk
+    // show hall of fame or end game choice after bez ending talk
     void AskCourses()
     {
         OHPopup.Ask("EXPLORE THE HALL OF FAME?",
@@ -139,12 +103,10 @@ public class EndGameFlow : MonoBehaviour
             "Go to Hall of Fame", "End / Log Out", StartHall, () => EndGame("Thanks for playing!"));
     }
 
-    // QuestNavigator: back on the map after the bonus game (finished or not) -> ask about the Hall of Fame
+    // kept for backwards compatibility with older callers now that harness is required
     public static void AfterBonus()
     {
-        if (!BonusAccepted || Instance == null || HallLocked) return;
         BonusAccepted = false;
-        Instance.StartCoroutine(Instance.AfterPopup(Instance.AskCourses, 1.2f));
     }
 
     // waits until no card / home screen is showing, then runs the next question

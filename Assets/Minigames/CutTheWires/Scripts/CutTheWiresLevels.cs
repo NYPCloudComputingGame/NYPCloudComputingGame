@@ -177,7 +177,7 @@ public static class CutTheWiresLevels
                 hintAdds = new[] { "D-E" }
             },
 
-            // level 5 finale with generous spacing between routes
+            // level 5 finale with generous spacing and safe top margin for mobile screens
             new LevelDef
             {
                 headerLabel = "LV 5/5",
@@ -185,13 +185,13 @@ public static class CutTheWiresLevels
                 maxAdds = 1,
                 nodes = new[]
                 {
-                    new NodeDef("A", 0.08f, 0.50f, isServer: true),
-                    new NodeDef("B", 0.28f, 0.24f),
-                    new NodeDef("D", 0.28f, 0.80f),
-                    new NodeDef("C", 0.52f, 0.24f, isHacked: true),
-                    new NodeDef("F", 0.52f, 0.80f, isHacked: true),
-                    new NodeDef("E", 0.76f, 0.28f),
-                    new NodeDef("G", 0.91f, 0.72f)
+                    new NodeDef("A", 0.08f, 0.54f, isServer: true),
+                    new NodeDef("B", 0.28f, 0.34f),
+                    new NodeDef("D", 0.28f, 0.84f),
+                    new NodeDef("C", 0.52f, 0.34f, isHacked: true),
+                    new NodeDef("F", 0.52f, 0.84f, isHacked: true),
+                    new NodeDef("E", 0.76f, 0.36f),
+                    new NodeDef("G", 0.91f, 0.76f)
                 },
                 solidWires = new[]
                 {
@@ -205,10 +205,10 @@ public static class CutTheWiresLevels
                 },
                 ghostWires = new[]
                 {
-                    new WireDef("B", "E", true, 0.50f, new Vector2(0.38f, 0.04f), new Vector2(0.66f, 0.04f)),
+                    new WireDef("B", "E", true, 0.50f, new Vector2(0.38f, 0.14f), new Vector2(0.66f, 0.14f)),
                     new WireDef("B", "D", true, 0.36f),
-                    new WireDef("A", "F", true, 0.68f, new Vector2(0.28f, 0.58f)),
-                    new WireDef("C", "G", true, 0.52f, new Vector2(0.66f, 0.56f))
+                    new WireDef("A", "F", true, 0.68f, new Vector2(0.28f, 0.62f)),
+                    new WireDef("C", "G", true, 0.52f, new Vector2(0.66f, 0.60f))
                 },
                 hintCuts = new[] { "B-C", "C-E", "D-F", "F-G" },
                 hintAdds = new[] { "B-E" }

@@ -98,13 +98,16 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
     [Header("AI backend (Vertex primary, OpenRouter backup)")]
     [SerializeField] private string backendUrl = "";
     [SerializeField] private string browserBackendUrl = "https://nyp-game-ai-jx6fyzmahq-as.a.run.app";
-    [SerializeField] private int timeoutSeconds = 40;
+    [SerializeField] private int timeoutSeconds = 12;
 
     private readonly List<LLM_Minigame_ChatMessage> chatHistory = new List<LLM_Minigame_ChatMessage>();
     private string sessionId = Guid.NewGuid().ToString();
     private string gameKey = "";
     private UnityWebRequest activeRequest;
     private int generation;
+    private int offlineStage;
+
+    public bool IsOfflineFallbackMode { get; private set; }
 
     private void Awake()
     {
@@ -161,6 +164,14 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
     private IEnumerator SendBackendRequest(string playerText, float currentTrust, string lockedReason,
         Action<LLM_Minigame_ResponseData> onComplete, Action<string> onProgress, Action onStreamReset)
     {
+        // once switched to offline phone mcq mode respond quickly without waiting on dead network
+        if (IsOfflineFallbackMode)
+        {
+            yield return new WaitForSeconds(0.45f);
+            onComplete?.Invoke(EvaluateOfflineMcqTurn(playerText, currentTrust));
+            yield break;
+        }
+
         Uri endpoint;
         bool needsGameKey = true;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -169,8 +180,11 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         if ((needsGameKey && string.IsNullOrEmpty(gameKey)) || !Uri.TryCreate(backendUrl, UriKind.Absolute, out endpoint) ||
             (endpoint.Scheme != "https" && !(endpoint.IsLoopback && endpoint.Scheme == "http")))
         {
-            Debug.LogWarning("AI backend is not configured; using offline dialogue.");
-            onComplete?.Invoke(GetOfflineResponse()); yield break;
+            Debug.LogWarning("AI backend is not configured; switching to offline phone mcq mode.");
+            IsOfflineFallbackMode = true;
+            yield return new WaitForSeconds(0.45f);
+            onComplete?.Invoke(EvaluateOfflineMcqTurn(playerText, currentTrust));
+            yield break;
         }
         int requestGeneration = generation;
         LLM_Minigame_ResponseData completedResponse = null;
@@ -191,7 +205,8 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         using (UnityWebRequest request = new UnityWebRequest(url, "POST"))
         {
             activeRequest = request;
-            request.timeout = Mathf.Clamp(timeoutSeconds, 10, 60);
+            // keep timeout short around 12 seconds so bad booth wifi never feels frozen
+            request.timeout = Mathf.Clamp(timeoutSeconds, 8, 15);
             request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload)));
             LLM_Minigame_StreamDownloadHandler handler = new LLM_Minigame_StreamDownloadHandler(streamEvent =>
             {
@@ -209,8 +224,9 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
             if (requestGeneration != generation) yield break;
             if (request.result != UnityWebRequest.Result.Success || handler.Failed || !IsValid(completedResponse))
             {
-                Debug.LogWarning("AI unavailable (" + request.responseCode + ", " + errorCode + "); using offline dialogue.");
-                completedResponse = GetOfflineResponse();
+                Debug.LogWarning("AI unavailable (" + request.responseCode + ", " + errorCode + "); switching to offline phone mcq mode.");
+                IsOfflineFallbackMode = true;
+                completedResponse = EvaluateOfflineMcqTurn(playerText, currentTrust);
             }
         }
         chatHistory.Add(new LLM_Minigame_ChatMessage { role = "user", content = playerText });
@@ -239,6 +255,8 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         StopAllCoroutines();
         chatHistory.Clear();
         sessionId = Guid.NewGuid().ToString();
+        offlineStage = 0;
+        IsOfflineFallbackMode = false;
     }
 
     private void OnDisable() { ResetSteps(); }
@@ -308,13 +326,183 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         return presets.ToArray();
     }
 
-    private static LLM_Minigame_ResponseData GetOfflineResponse()
+    // structured three stage phone mcq fallback so players can always finish when ai backend is unreachable
+    private LLM_Minigame_ResponseData EvaluateOfflineMcqTurn(string playerText, float currentTrust)
     {
+        string lower = (playerText ?? "").ToLowerInvariant();
+
+        if (offlineStage == 0)
+        {
+            bool good = lower.Contains("byte") || lower.Contains("wei li") || lower.Contains("traffic") ||
+                        lower.Contains("reboot") || lower.Contains("crash") || lower.Contains("pass") ||
+                        lower.Contains("storm") || lower.Contains("server");
+            bool silly = lower.Contains("cool") || lower.Contains("selfie") || lower.Contains("neither");
+            if (good)
+            {
+                offlineStage = 1;
+                return new LLM_Minigame_ResponseData
+                {
+                    guardDialogue = "ERR_TRAFFIC_STORM? That matches the alert on my phone. Alright, tell me what actually overloaded BYTE's node.",
+                    emotionKey = "Thinking",
+                    trustChange = 32f,
+                    reasonTag = "BYTE REBOOT",
+                    isDeadEnd = false,
+                    deadEndReason = "",
+                    presetOptions = OfflineStage1Presets()
+                };
+            }
+            if (silly)
+            {
+                return new LLM_Minigame_ResponseData
+                {
+                    guardDialogue = "Looking at glowing servers is not a valid reason! Give me a real technical reason to open this door.",
+                    emotionKey = "Angry",
+                    trustChange = -8f,
+                    reasonTag = "",
+                    isDeadEnd = false,
+                    deadEndReason = "",
+                    presetOptions = DefaultPresets()
+                };
+            }
+            return new LLM_Minigame_ResponseData
+            {
+                guardDialogue = "Tour guides do not have Server Room clearance. Tell me specifically what broke inside.",
+                emotionKey = "Suspicious",
+                trustChange = 8f,
+                reasonTag = "",
+                isDeadEnd = false,
+                deadEndReason = "",
+                presetOptions = DefaultPresets()
+            };
+        }
+
+        if (offlineStage == 1)
+        {
+            bool good = lower.Contains("spike") || lower.Contains("qr") || lower.Contains("400") ||
+                        lower.Contains("overload") || lower.Contains("surge") || lower.Contains("cloud");
+            bool bad = lower.Contains("wipe") || lower.Contains("delete") || lower.Contains("scratch");
+            if (good)
+            {
+                offlineStage = 2;
+                return new LLM_Minigame_ResponseData
+                {
+                    guardDialogue = "Spot on. The Open House QR surge jammed the AI worker node. One last check: how will you reboot it safely?",
+                    emotionKey = "Convinced",
+                    trustChange = 34f,
+                    reasonTag = "TRAFFIC SPIKE",
+                    isDeadEnd = false,
+                    deadEndReason = "",
+                    presetOptions = OfflineStage2Presets()
+                };
+            }
+            if (bad)
+            {
+                return new LLM_Minigame_ResponseData
+                {
+                    guardDialogue = "Wipe the production drives right before parents arrive?! Absolutely not. Pick a real cause.",
+                    emotionKey = "Angry",
+                    trustChange = -10f,
+                    reasonTag = "BYTE REBOOT",
+                    isDeadEnd = false,
+                    deadEndReason = "",
+                    presetOptions = OfflineStage1Presets()
+                };
+            }
+            return new LLM_Minigame_ResponseData
+            {
+                guardDialogue = "Pulling the main power plug will crash every booth! Think about what actually overloaded BYTE.",
+                emotionKey = "Suspicious",
+                trustChange = 0f,
+                reasonTag = "BYTE REBOOT",
+                isDeadEnd = false,
+                deadEndReason = "",
+                presetOptions = OfflineStage1Presets()
+            };
+        }
+
+        // stage 2 final verification
+        bool safePlan = lower.Contains("container") || lower.Contains("targeted") || lower.Contains("only byte") ||
+                        lower.Contains("untouched") || lower.Contains("verify") || lower.Contains("safe");
+        bool breakerBad = lower.Contains("breaker") || lower.Contains("flip all");
+        if (safePlan)
+        {
+            return new LLM_Minigame_ResponseData
+            {
+                guardDialogue = "Controlled restart and zero collateral damage. Good thinking. Here is the keycard — go get BYTE back online!",
+                emotionKey = "Convinced",
+                trustChange = Mathf.Max(40f, 100f - currentTrust),
+                reasonTag = "SAFE REBOOT",
+                isDeadEnd = false,
+                deadEndReason = "",
+                presetOptions = OfflineStage2Presets()
+            };
+        }
+        if (breakerBad)
+        {
+            return new LLM_Minigame_ResponseData
+            {
+                guardDialogue = "Do not touch the wall breakers! Give me a safe, targeted plan to restart only BYTE.",
+                emotionKey = "Angry",
+                trustChange = -10f,
+                reasonTag = "TRAFFIC SPIKE",
+                isDeadEnd = false,
+                deadEndReason = "",
+                presetOptions = OfflineStage2Presets()
+            };
+        }
         return new LLM_Minigame_ResponseData
         {
-            guardDialogue = "The connection is taking a break. Stay with your tour guide and try me again in a moment.",
-            emotionKey = "Neutral", trustChange = 0f, reasonTag = "", isDeadEnd = false,
-            deadEndReason = "", presetOptions = DefaultPresets()
+            guardDialogue = "Pressing random buttons on speakerphone is not a plan! Tell me how you will restart BYTE cleanly.",
+            emotionKey = "Suspicious",
+            trustChange = 5f,
+            reasonTag = "TRAFFIC SPIKE",
+            isDeadEnd = false,
+            deadEndReason = "",
+            presetOptions = OfflineStage2Presets()
+        };
+    }
+
+    private static LLM_Minigame_PresetOption[] OfflineStage1Presets()
+    {
+        return new[]
+        {
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "Unplug Main Power",
+                fullDialogue = "Maybe we can just pull the main power plug and hope the server turns back on?"
+            },
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "QR Traffic Spike",
+                fullDialogue = "Open House visitor QR scans spiked 400 percent and overloaded BYTE's cloud AI node."
+            },
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "Wipe All Drives",
+                fullDialogue = "Let's wipe the server drives and reinstall the whole cloud from scratch!"
+            }
+        };
+    }
+
+    private static LLM_Minigame_PresetOption[] OfflineStage2Presets()
+    {
+        return new[]
+        {
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "Flip All Breakers",
+                fullDialogue = "I'll flip all the wall breakers off and on just to be sure."
+            },
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "Press Random Keys",
+                fullDialogue = "I'll call Wei Li on speakerphone while I press random buttons inside."
+            },
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "Safe Node Reboot",
+                fullDialogue = "Restart only BYTE's stuck AI container, verify the Cloud Network meter turns green, and leave other racks untouched."
+            }
         };
     }
 }

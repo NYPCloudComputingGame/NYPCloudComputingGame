@@ -145,6 +145,7 @@ public class LLM_Minigame_Manager : MonoBehaviour
         bridge.ResetSteps();
         trustMeter.ResetTrust();
         uiController.ClearAll();
+        uiController.SetPhoneOnlyMode(false);
 
         currentLockedReason = "";
         if (rainbowReasonText != null) rainbowReasonText.SetReasonTag("");
@@ -252,7 +253,20 @@ public class LLM_Minigame_Manager : MonoBehaviour
 
         if (response.presetOptions != null && response.presetOptions.Length > 0)
         {
-            uiController.SetPresets(MergeCollectedCluePresets(response.presetOptions));
+            var finalPresets = bridge.IsOfflineFallbackMode
+                ? response.presetOptions
+                : MergeCollectedCluePresets(response.presetOptions);
+            uiController.SetPresets(finalPresets);
+        }
+
+        // switch seamlessly into phone only mcq mode if ai backend was unreachable
+        if (bridge.IsOfflineFallbackMode)
+        {
+            uiController.SetPhoneOnlyMode(true);
+            if (propController != null && propController.IsClipboardActive())
+            {
+                propController.SetupInitialState(true);
+            }
         }
 
         // easy mode: bigger gains, smaller losses, no early dead ends
@@ -363,6 +377,7 @@ public class LLM_Minigame_Manager : MonoBehaviour
 
     public void OnTabRequested()
     {
+        if (bridge != null && bridge.IsOfflineFallbackMode) return;
         if (isReviewOpen || !CanPlayerInteract()) return;
         uiController.ExecutePropToggle();
     }

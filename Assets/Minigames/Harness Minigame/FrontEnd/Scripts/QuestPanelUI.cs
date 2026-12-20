@@ -267,7 +267,7 @@ public class QuestPanelUI : MonoBehaviour
         CampusStoryDirector.DismissQuestOpenPrompt();
         if (!CampusStoryDirector.IsFullTeleportUnlocked)
         {
-            Flash(row, "Talk to Nimbus in the lobby first!");
+            Flash(row, "Talk to Bez in the lobby first!");
             return;
         }
         var qm = QuestManager.Instance;
@@ -330,6 +330,12 @@ public class QuestPanelUI : MonoBehaviour
     public void Collapse()
     {
         if (ScreenFader.IsTransitioning || (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning)) return;
+        SetCollapsed(true, false);
+    }
+
+    // collapses quest panel immediately before teleporting from external buttons like go to bez
+    public void CollapseForTeleport()
+    {
         SetCollapsed(true, false);
     }
     public void Expand()

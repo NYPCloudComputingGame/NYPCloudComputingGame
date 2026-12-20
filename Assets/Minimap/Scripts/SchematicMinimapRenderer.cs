@@ -10,6 +10,8 @@ public class SchematicMinimapRenderer : MonoBehaviour
     GameObject floorplanObj;
     GameObject playerDotObj;
     Transform playerTransform;
+    Camera bigMinimapCam;
+    Camera smallMinimapCam;
     readonly List<SpriteRenderer> stationDots = new List<SpriteRenderer>();
     int minimapLayer = 6;
 
@@ -200,26 +202,34 @@ public class SchematicMinimapRenderer : MonoBehaviour
         Color32 navyClear = new Color32(11, 16, 33, 255);
         int mask = 1 << minimapLayer;
 
-        if (mm.minimapCamera != null)
+        bigMinimapCam = mm.minimapCamera;
+        if (bigMinimapCam != null)
         {
-            mm.minimapCamera.cullingMask = mask;
-            mm.minimapCamera.clearFlags = CameraClearFlags.SolidColor;
-            mm.minimapCamera.backgroundColor = navyClear;
+            bigMinimapCam.cullingMask = mask;
+            bigMinimapCam.clearFlags = CameraClearFlags.SolidColor;
+            bigMinimapCam.backgroundColor = navyClear;
         }
 
         var smCamGo = GameObject.Find("SmallMinimapCamera");
-        var smCam = smCamGo != null ? smCamGo.GetComponent<Camera>() : null;
-        if (smCam != null)
+        smallMinimapCam = smCamGo != null ? smCamGo.GetComponent<Camera>() : null;
+        if (smallMinimapCam != null)
         {
-            smCam.cullingMask = mask;
-            smCam.clearFlags = CameraClearFlags.SolidColor;
-            smCam.backgroundColor = navyClear;
-            smCam.orthographicSize = 15.5f;
+            smallMinimapCam.cullingMask = mask;
+            smallMinimapCam.clearFlags = CameraClearFlags.SolidColor;
+            smallMinimapCam.backgroundColor = navyClear;
+            smallMinimapCam.orthographicSize = 15.5f;
         }
     }
 
     void LateUpdate()
     {
+        // keep minimap cameras strictly on the schematic layer so other scripts never leak raw rooms in
+        int mask = 1 << minimapLayer;
+        if (bigMinimapCam != null && bigMinimapCam.cullingMask != mask)
+            bigMinimapCam.cullingMask = mask;
+        if (smallMinimapCam != null && smallMinimapCam.cullingMask != mask)
+            smallMinimapCam.cullingMask = mask;
+
         if (playerDotObj != null && playerTransform != null)
         {
             playerDotObj.transform.position = new Vector3(playerTransform.position.x, playerTransform.position.y, 0f);

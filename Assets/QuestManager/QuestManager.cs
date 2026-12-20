@@ -124,7 +124,7 @@ public class QuestManager : MonoBehaviour
 
     public bool IsUnlocked(string questName) => IsUnlocked(quests.Find(x => x.questName == questName));
 
-    // Cloud Network bar: only the required quests count, so the first 3 = 100% (Harness is a bonus)
+    // cloud network bar counts all four required quests including harness game at 25 percent each
     public float Progress
     {
         get
