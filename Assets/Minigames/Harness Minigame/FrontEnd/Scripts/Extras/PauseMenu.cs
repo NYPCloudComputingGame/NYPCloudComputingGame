@@ -13,7 +13,7 @@ public class PauseMenu : MonoBehaviour
     static readonly Color Navy = new Color32(20, 27, 46, 255), Ink = new Color32(11, 15, 28, 255), Cream = new Color32(251, 246, 233, 255),
         Amber = new Color32(245, 192, 74, 255), Track = new Color32(44, 53, 96, 255), Red = new Color32(232, 80, 91, 255), Muted = new Color32(174, 184, 218, 255);
 
-    GameObject panel, confirm, confirmHome, pauseButton, escHintObj;
+    GameObject panel, confirm, pauseButton, escHintObj;
     RectTransform pauseBtnRect;
     public static bool MapOpen;      // the big map (M) is open: its close button sits where the pause button is
     Slider masterSlider, musicSlider, sfxSlider;
@@ -72,7 +72,6 @@ public class PauseMenu : MonoBehaviour
         if (!esc) return;
         if (TypingGuard.IsTyping) { UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null); return; }   // Esc just leaves the text box
         if (confirm.activeSelf) { confirm.SetActive(false); return; }
-        if (confirmHome != null && confirmHome.activeSelf) { confirmHome.SetActive(false); return; }
         // esc does not pause over a card or dialogue
         if (!IsPaused && (OHPopup.IsOpen || inDialogue)) return;
         Show(!IsPaused);
@@ -84,7 +83,6 @@ public class PauseMenu : MonoBehaviour
         IsPaused = on;
         panel.SetActive(on);
         confirm.SetActive(false);
-        if (confirmHome != null) confirmHome.SetActive(false);
         if (on)
         {
             RefreshVolumeSliders();
@@ -119,12 +117,6 @@ public class PauseMenu : MonoBehaviour
         if (sfxValText != null) sfxValText.text = Mathf.RoundToInt(AudioMixerRouter.SfxVolume * 100f) + "%";
     }
 
-    void BackToHome()
-    {
-        Show(false);
-        GoToMapThen(() => { if (FrontEndUI.Instance != null) FrontEndUI.Instance.BackToHome(); });
-    }
-
     // booth use: wipe this visitor's progress, log out, tutorial again for the next person
     public void NewVisitor()     // also used by the "End & reset" choice after signing up
     {
@@ -149,8 +141,14 @@ public class PauseMenu : MonoBehaviour
         EndGameFlow.ResetState();
         GoToMapThen(() =>
         {
-            SendPlayerToStart();
-            if (FrontEndUI.Instance != null) FrontEndUI.Instance.BackToHome();
+            void FinishReset()
+            {
+                SendPlayerToStart();
+                if (FrontEndUI.Instance != null) FrontEndUI.Instance.BackToHome();
+            }
+            // play a smooth screen transition when returning to the main menu on the same scene
+            if (ScreenFader.Instance != null) ScreenFader.Instance.Cover(FinishReset);
+            else FinishReset();
         });
     }
 
@@ -218,7 +216,7 @@ public class PauseMenu : MonoBehaviour
         var prt = (RectTransform)panel.transform; prt.anchorMin = Vector2.zero; prt.anchorMax = Vector2.one; prt.offsetMin = prt.offsetMax = Vector2.zero;
         panel.AddComponent<Image>().color = new Color(0, 0, 0, 0.72f);
 
-        var border = OHPopup.Rect("Border", prt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640, 840));
+        var border = OHPopup.Rect("Border", prt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640, 760));
         var cardImg = border.gameObject.AddComponent<Image>();
         if (panelSpr != null) { cardImg.sprite = panelSpr; cardImg.type = Image.Type.Sliced; cardImg.pixelsPerUnitMultiplier = 0.25f; cardImg.color = Color.white; }
         else cardImg.color = Navy;
@@ -227,9 +225,9 @@ public class PauseMenu : MonoBehaviour
         OHPopup.Place(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -96), new Vector2(0, -24));
         title.fontStyle = FontStyles.Bold;
 
-        float y = 250;
-        Btn(card, "Resume", y, Amber, Ink, Resume); y -= 86;
-        Btn(card, "Controls", y, Cream, Ink, Controls); y -= 84;
+        float y = 210;
+        Btn(card, "Resume", y, Amber, Ink, Resume); y -= 88;
+        Btn(card, "Controls", y, Cream, Ink, Controls); y -= 88;
 
         // audio mixer volume sliders for all music and sfx
         (masterSlider, masterValText) = BuildVolumeRow(card, "All", y, AudioMixerRouter.MasterVolume, v =>
@@ -237,21 +235,20 @@ public class PauseMenu : MonoBehaviour
             AudioMixerRouter.SetMasterVolume(v);
             if (masterValText != null) masterValText.text = Mathf.RoundToInt(v * 100f) + "%";
         });
-        y -= 60;
+        y -= 62;
         (musicSlider, musicValText) = BuildVolumeRow(card, "Music", y, AudioMixerRouter.MusicVolume, v =>
         {
             AudioMixerRouter.SetMusicVolume(v);
             if (musicValText != null) musicValText.text = Mathf.RoundToInt(v * 100f) + "%";
         });
-        y -= 60;
+        y -= 62;
         (sfxSlider, sfxValText) = BuildVolumeRow(card, "SFX", y, AudioMixerRouter.SfxVolume, v =>
         {
             AudioMixerRouter.SetSfxVolume(v);
             if (sfxValText != null) sfxValText.text = Mathf.RoundToInt(v * 100f) + "%";
         });
-        y -= 84;
+        y -= 90;
 
-        Btn(card, "Back to home screen", y, Cream, Ink, () => confirmHome.SetActive(true)); y -= 86;
         Btn(card, "New visitor (reset)", y, Red, Cream, () => confirm.SetActive(true));
         var hint = OHPopup.Text("Hint", card, "Esc to resume", 22, Muted, TextAlignmentOptions.Center);
         OHPopup.Place(hint.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 16), new Vector2(0, 52));
@@ -266,17 +263,6 @@ public class PauseMenu : MonoBehaviour
         OHPopup.Place(q.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(40, 0), new Vector2(-40, -60));
         Btn(crt, "Yes, reset", -60, Red, Cream, NewVisitor);
         Btn(crt, "Cancel", -160, Cream, Ink, () => confirm.SetActive(false));
-
-        // confirm box for going back to the home screen (playtesters pressed it by accident)
-        confirmHome = new GameObject("ConfirmHome", typeof(RectTransform));
-        confirmHome.transform.SetParent(card, false);
-        var hrt = (RectTransform)confirmHome.transform; hrt.anchorMin = Vector2.zero; hrt.anchorMax = Vector2.one; hrt.offsetMin = hrt.offsetMax = Vector2.zero;
-        confirmHome.AddComponent<Image>().color = new Color32(20, 27, 46, 250);
-        var hq = OHPopup.Text("Question", hrt, "Are you sure?\n\n<size=26><color=#AEB8DA>You'll leave the game and go back to the home screen.</color></size>", 36, Cream, TextAlignmentOptions.Center);
-        OHPopup.Place(hq.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(40, 0), new Vector2(-40, -60));
-        Btn(hrt, "Yes, go home", -60, Amber, Ink, () => { confirmHome.SetActive(false); BackToHome(); });
-        Btn(hrt, "Cancel", -160, Cream, Ink, () => confirmHome.SetActive(false));
-        confirmHome.SetActive(false);
     }
 
     Button Btn(Transform parent, string label, float y, Color bg, Color fg, UnityEngine.Events.UnityAction onClick)

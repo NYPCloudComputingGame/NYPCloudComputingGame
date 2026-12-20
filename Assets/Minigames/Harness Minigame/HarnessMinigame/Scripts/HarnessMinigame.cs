@@ -190,18 +190,41 @@ public class HarnessMinigame : MonoBehaviour
 
     void Start()
     {
-        // keep shared bottom left back to map button hidden throughout harness minigame
-        SetBackToMapVisible(false);
+        // keep shared bottom left back to map button hidden during normal map play
+        if (!QuestNavigator.LaunchedFromMainMenu) SetBackToMapVisible(false);
+        else LiftBuilderAboveBackButton();
         if (startHidden) ShowOnlyImmediate(null);
         else Open();
     }
 
+    // lifts the builder panel slightly in quick play so generate preview never overlaps back to menu
+    void LiftBuilderAboveBackButton()
+    {
+        if (builderPanel == null) return;
+        var rt = builderPanel.GetComponent<RectTransform>();
+        if (rt != null)
+        {
+            rt.offsetMin += new Vector2(0f, 44f);
+            rt.offsetMax += new Vector2(0f, 22f);
+        }
+    }
+
     void Update()
     {
-        // keep shared back to map button hidden inside this minigame
+        // keep shared back to map button hidden during normal map play or dialogue
         var btm = FindFirstObjectByType<BackToMapButton>(FindObjectsInactive.Include);
-        if (btm != null && btm.button != null && btm.button.activeSelf)
-            btm.button.SetActive(false);
+        if (btm != null && btm.button != null)
+        {
+            if (!QuestNavigator.LaunchedFromMainMenu)
+            {
+                if (btm.button.activeSelf) btm.button.SetActive(false);
+            }
+            else
+            {
+                bool shouldShow = !dialogueActive;
+                if (btm.button.activeSelf != shouldShow) btm.button.SetActive(shouldShow);
+            }
+        }
 
         // subtle centered pulse on the 503 crash badge and lets fix it button on story screen
         if (storyPanel != null && storyPanel.activeInHierarchy && !transitioning)
@@ -268,30 +291,43 @@ public class HarnessMinigame : MonoBehaviour
         if (builderHintButtonRect != null) StartCoroutine(PopScaleRoutine(builderHintButtonRect, 0.16f));
 
         RectTransform target = null;
-        string msg;
-        if (role != 0)
-        {
-            target = Rt(roleCards, 0);
-            msg = "Check the ROLE row \u2014 pick the web designer who writes short, friendly text for Open House visitors.";
-        }
-        else if (brief != 0)
-        {
-            target = Rt(briefCards, 0);
-            msg = "Check the BRIEF row \u2014 give the AI our real booth details: Level 3, 10am-4pm, and a Find Us button.";
-        }
-        else if (rules != 0)
-        {
-            target = Rt(rulesCards, 0);
-            msg = "Check the RULES row \u2014 visitors browse on phones, so keep it phone-friendly with NYP blue and one clear button.";
-        }
-        else
-        {
-            target = generateButton ? generateButton.GetComponent<RectTransform>() : null;
-            msg = "All three rows look solid \u2014 hit GENERATE PREVIEW!";
-        }
+        if (role != 0) target = Rt(roleCards, 0);
+        else if (brief != 0) target = Rt(briefCards, 0);
+        else if (rules != 0) target = Rt(rulesCards, 0);
+        else target = generateButton ? generateButton.GetComponent<RectTransform>() : null;
 
-        if (target != null) StartCoroutine(PopScaleRoutine(target, 0.24f));
-        PlayPixelDialogue(new[] { msg }, null, "Pixel gives you a quick hint for the harness builder.");
+        // bob the right answer card up and down directly without triggering dialogue
+        if (target != null)
+        {
+            if (hintBobRoutine != null) StopCoroutine(hintBobRoutine);
+            hintBobRoutine = StartCoroutine(HintBobRoutine(target));
+        }
+    }
+
+    Coroutine hintBobRoutine;
+    RectTransform hintBobTarget;
+    Vector2 hintBobOrigin;
+
+    IEnumerator HintBobRoutine(RectTransform target)
+    {
+        if (hintBobTarget != null && hintBobTarget != target)
+            hintBobTarget.anchoredPosition = hintBobOrigin;
+
+        hintBobTarget = target;
+        hintBobOrigin = target.anchoredPosition;
+        float dur = 0.72f;
+        float t = 0f;
+        while (t < dur)
+        {
+            t += Time.unscaledDeltaTime;
+            float p = Mathf.Clamp01(t / dur);
+            float yOff = Mathf.Abs(Mathf.Sin(p * Mathf.PI * 3f)) * 18f * (1f - p * 0.25f);
+            target.anchoredPosition = hintBobOrigin + new Vector2(0f, yOff);
+            yield return null;
+        }
+        target.anchoredPosition = hintBobOrigin;
+        hintBobTarget = null;
+        hintBobRoutine = null;
     }
 
     static RectTransform Rt(Image[] cards, int i) => cards != null && i < cards.Length && cards[i] ? cards[i].rectTransform : null;
@@ -307,8 +343,8 @@ public class HarnessMinigame : MonoBehaviour
         playedYourTurnTip = false;
         playedHandoffTip = false;
 
-        // if player already beat harness and talked to pixel again jump straight to the publish handoff screen
-        bool alreadyDone = QuestManager.Instance != null && QuestManager.Instance.IsCompleted(questName);
+        // if player already beat harness in story mode jump straight to the publish handoff screen
+        bool alreadyDone = !QuestNavigator.LaunchedFromMainMenu && QuestManager.Instance != null && QuestManager.Instance.IsCompleted(questName);
         if (OpenDirectlyToHandoff || alreadyDone)
         {
             OpenDirectlyToHandoff = false;

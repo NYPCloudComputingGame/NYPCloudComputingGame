@@ -26,6 +26,9 @@ public class QuestNavigator : MonoBehaviour
     public string TrackedQuest { get; private set; }
     public event System.Action OnTrackChanged;
     public static event System.Action<string> OnQuestSelected;    // quest panel click (the tutorial listens)
+    // tracks whether the active minigame was started from the main menu quick play panel
+    public static bool LaunchedFromMainMenu { get; private set; }
+    public static bool PendingReopenMinigames { get; set; }
 
     string pendingTrack;       // quest to track once the map scene has loaded
     string pendingQuest;       // teleport target once the map scene has loaded
@@ -79,6 +82,8 @@ public class QuestNavigator : MonoBehaviour
     // ---------------- from an Interactable in a map area ----------------
     public void OpenMinigame(string questName)
     {
+        LaunchedFromMainMenu = false;
+        PendingReopenMinigames = false;
         var qm = QuestManager.Instance;
         var q = qm != null ? qm.quests.Find(x => x.questName == questName) : null;
         if (q == null) { Debug.LogWarning("[Navigator] Unknown quest " + questName); return; }
@@ -94,10 +99,45 @@ public class QuestNavigator : MonoBehaviour
         LoadScene(q.sceneName, "Loading " + QuestManager.Shown(questName));
     }
 
+    // opens a minigame directly from the main menu without touching quest progress
+    public void OpenMinigameFromMainMenu(string sceneName, string displayName)
+    {
+        if (string.IsNullOrEmpty(sceneName)) { ShowBanner("Coming soon"); return; }
+        LaunchedFromMainMenu = true;
+        PendingReopenMinigames = false;
+        lastQuest = null;
+        pendingQuest = null;
+        pendingTrack = null;
+        pendingReturnPos = null;
+        if (sceneName == "Harness_Minigame") HarnessMinigame.OpenDirectlyToHandoff = false;
+        LoadScene(sceneName, "Loading " + displayName);
+    }
+
+    // clears quick play flags when returning to the normal main menu
+    public static void ClearMainMenuQuickPlay()
+    {
+        LaunchedFromMainMenu = false;
+        PendingReopenMinigames = false;
+    }
+
+    // returns straight to the main menu and reopens the minigames panel
+    public static void ReturnToMainMenu()
+    {
+        LaunchedFromMainMenu = false;
+        PendingReopenMinigames = true;
+        if (Instance != null) Instance.LoadScene(Instance.mapSceneName, "Back to main menu");
+    }
+
     // ---------------- from a minigame ----------------
     // One line at the end of each minigame:  QuestNavigator.FinishQuest("LLM Game");
     public static void FinishQuest(string questName)
     {
+        // standalone quick play returns cleanly to main menu without saving progress
+        if (LaunchedFromMainMenu)
+        {
+            ReturnToMainMenu();
+            return;
+        }
         if (QuestManager.Instance != null) QuestManager.Instance.CompleteQuest(questName);
         // skip the did you know popup and return straight to the map
         bool allDone = WinnerRoom.Unlocked;
@@ -110,6 +150,11 @@ public class QuestNavigator : MonoBehaviour
     // Leave a minigame without finishing it (e.g. a "Back" button)
     public static void ExitToMap()
     {
+        if (LaunchedFromMainMenu)
+        {
+            ReturnToMainMenu();
+            return;
+        }
         if (Instance != null) Instance.ReturnToMap(Instance.lastQuest);
     }
 
@@ -146,6 +191,16 @@ public class QuestNavigator : MonoBehaviour
     void OnSceneLoaded(Scene s, LoadSceneMode m)
     {
         if (s.name != mapSceneName) return;
+        // reopen the main menu minigames panel when coming back from quick play
+        if (PendingReopenMinigames)
+        {
+            PendingReopenMinigames = false;
+            pendingQuest = null;
+            pendingTrack = null;
+            pendingReturnPos = null;
+            if (FrontEndUI.Instance != null) FrontEndUI.Instance.ReturnFromQuickPlayMinigame();
+            return;
+        }
         var q = pendingQuest; pendingQuest = null;
         var t = pendingTrack; pendingTrack = null;
         var retPos = pendingReturnPos; pendingReturnPos = null;

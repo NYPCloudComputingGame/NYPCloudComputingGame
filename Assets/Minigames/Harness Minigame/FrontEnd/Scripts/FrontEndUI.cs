@@ -57,7 +57,14 @@ public partial class FrontEndUI : MonoBehaviour
     public static FrontEndUI Instance { get; private set; }
     public static event System.Action OnGameStarted;     // home screen closed, player is in the game (controls help listens)
 
-    void Awake() { Instance = this; EnsurePasswordFields(); PlainEmailBoxes(); }
+    void Awake()
+    {
+        Instance = this;
+        BuildRevampedMainMenu();
+        // skip legacy password and fit to screen injection when revamped menu built all inputs
+        if (!mainMenuRevamped) EnsurePasswordFields();
+        PlainEmailBoxes();
+    }
 
     // Phone browsers crash Unity's on-screen keyboard on "email" type boxes (they can't move the cursor),
     // so every email box is a plain text box (email checking is done by AccountManager.ValidEmail anyway).
@@ -180,7 +187,8 @@ public partial class FrontEndUI : MonoBehaviour
         frontEndRoot.SetActive(true);
         if (gameHudRoot) gameHudRoot.SetActive(false);
         BlockPlayer(true);
-        ShowHome();
+        if (mainMenuRevamped) OnMainMenuEntered(false);
+        else ShowHome();
     }
 
     void OnDestroy()
@@ -206,6 +214,12 @@ public partial class FrontEndUI : MonoBehaviour
 
     public void ShowHome()
     {
+        if (mainMenuRevamped)
+        {
+            RefreshRailAuthState();
+            CloseRightWindow();
+            return;
+        }
         Show(homePanel);
         bool inGame = AccountManager.LoggedIn;
         loggedOutButtons.SetActive(!inGame);
@@ -234,6 +248,7 @@ public partial class FrontEndUI : MonoBehaviour
 
     public void ShowLogin()
     {
+        if (mainMenuRevamped) { OpenRightWindow(MenuWindow.Login); return; }
         Show(loginPanel);
         if (loginAltLabel) loginAltLabel.text = inGamePopup || !BuildFlavor.AllowGuest ? "NEW HERE? SIGN UP" : "NEW HERE? PLAY AS GUEST";
         loginError.text = "";
@@ -244,6 +259,7 @@ public partial class FrontEndUI : MonoBehaviour
 
     public void ShowSignup()
     {
+        if (mainMenuRevamped) { OpenRightWindow(MenuWindow.Signup); return; }
         Show(signupPanel);
         signupError.text = "";
         signupName.text = ""; signupEmail.text = "";
@@ -252,11 +268,21 @@ public partial class FrontEndUI : MonoBehaviour
         signupName.Select();
     }
 
-    public void ShowCredits() => Show(creditsPanel);
+    public void ShowCredits()
+    {
+        if (mainMenuRevamped) { OpenRightWindow(MenuWindow.Credits); return; }
+        Show(creditsPanel);
+    }
 
     // login panel: back arrow
     public void LoginBack()
     {
+        if (mainMenuRevamped)
+        {
+            if (inGamePopup) OpenRightWindow(MenuWindow.Signup);
+            else CloseRightWindow();
+            return;
+        }
         if (inGamePopup) Show(signupPanel); else ShowHome();
     }
 
@@ -271,6 +297,7 @@ public partial class FrontEndUI : MonoBehaviour
     // official build: make an account from the home screen (before playing)
     public void ShowSignupFromHome()
     {
+        if (mainMenuRevamped) { OpenRightWindow(MenuWindow.Signup); return; }
         if (signupTitle) signupTitle.text = "CREATE YOUR ACCOUNT";
         if (signupReason) signupReason.text = "Make a free account to play. Your progress is saved and we can send your e-certificate when you finish.";
         SetSkipButtons(true);       // "BACK" to the home screen
@@ -321,6 +348,7 @@ public partial class FrontEndUI : MonoBehaviour
     // home screen "Log out": ask first (playtesters pressed it by accident)
     public void LogOut()
     {
+        if (mainMenuRevamped) { OpenRightWindow(MenuWindow.LogoutConfirm); return; }
         if (OHPopup.IsOpen) return;
         string who = AccountManager.LoggedIn ? AccountManager.DisplayName : "this account";
         OHPopup.Ask("LOG OUT?", "Are you sure you want to log out of " + who + "?\n\nYour progress is saved to your account, so you can log back in anytime.",
@@ -335,6 +363,8 @@ public partial class FrontEndUI : MonoBehaviour
 
     void StartGame(List<string> onlineProgress)
     {
+        QuestNavigator.ClearMainMenuQuickPlay();
+        SetCloudBarHiddenForQuickPlay(false);
         startedThisSession = true;
         // quick fade from the home screen into the game
         if (ScreenFader.Instance != null && frontEndRoot.activeSelf) ScreenFader.Instance.Cover(HideFrontEnd);
@@ -359,11 +389,14 @@ public partial class FrontEndUI : MonoBehaviour
     // call this to go back to the home screen from the game (e.g. a pause menu)
     public void BackToHome()
     {
+        QuestNavigator.ClearMainMenuQuickPlay();
+        SetCloudBarHiddenForQuickPlay(false);
         startedThisSession = false;
         frontEndRoot.SetActive(true);
         if (gameHudRoot) gameHudRoot.SetActive(false);
         BlockPlayer(true);
-        ShowHome();
+        if (mainMenuRevamped) OnMainMenuEntered(false);
+        else ShowHome();
     }
 
     // Tab jumps to the next box on the login / sign-up forms
@@ -395,15 +428,32 @@ public partial class FrontEndUI : MonoBehaviour
 
     void Update()
     {
+        UpdateMainMenuVisuals();
         TabBetweenFields();
         // Enter submits whichever form is open
 #if ENABLE_INPUT_SYSTEM
         var kb = UnityEngine.InputSystem.Keyboard.current;
         bool enter = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
+        bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
 #else
         bool enter = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+        bool esc = Input.GetKeyDown(KeyCode.Escape);
 #endif
-        if (!enter || !frontEndRoot.activeInHierarchy) return;
+        if (!frontEndRoot.activeInHierarchy) return;
+        if (mainMenuRevamped)
+        {
+            if (esc && activeWindow != MenuWindow.None && !menuAnimating && !(inGamePopup && signupRequired))
+            {
+                if (inGamePopup) SkipSignup();
+                else CloseRightWindow();
+                return;
+            }
+            if (!enter) return;
+            if (activeWindow == MenuWindow.Login) SubmitLogin();
+            else if (activeWindow == MenuWindow.Signup) SubmitSignup();
+            return;
+        }
+        if (!enter) return;
         if (loginPanel.activeInHierarchy) SubmitLogin();
         else if (signupPanel.activeInHierarchy) SubmitSignup();
     }
