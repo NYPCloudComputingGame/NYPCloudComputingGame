@@ -60,11 +60,10 @@ public class RoomView : MonoBehaviour
                 root.layer = HiddenLayer;
         }
 
-        // main camera skips the hidden layer, the minimap cameras draw it
+        // main camera skips the hidden layer while schematic minimap cameras only render the minimap layer
         foreach (var cam in Camera.allCameras)
         {
             if (cam == Camera.main) cam.cullingMask &= ~(1 << HiddenLayer);
-            else if ((cam.cullingMask & (1 << 6)) != 0) cam.cullingMask |= 1 << HiddenLayer;
         }
         ready = true;
     }
