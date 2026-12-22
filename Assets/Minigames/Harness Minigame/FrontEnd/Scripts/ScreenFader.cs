@@ -20,16 +20,21 @@ public class ScreenFader : MonoBehaviour
     public GameObject labelBand;       // dark strip behind the line
 
     [Header("Timing (seconds)")]
-    public float teleportOut = 0.25f;
-    public float teleportIn = 0.30f;
-    public float sceneOut = 0.45f;
-    public float sceneIn = 0.50f;
-    public float minHold = 0.45f;      // keep emblem + loading text visible cleanly after load
+    public float teleportOut = 0.24f;
+    public float teleportIn = 0.26f;
+    public float sceneOut = 0.34f;
+    public float sceneIn = 0.36f;
+    public float minHold = 0.30f;      // balanced hold so emblem and loading text read cleanly without dragging
 
     public bool Busy { get; private set; }
     public static bool IsTransitioning => Instance != null && Instance.Busy;
 
-    Material pixelWipeMat;
+    enum WipeStyle { SceneGrid, TeleportIris, SkipShutters }
+
+    Material sceneWipeMat;
+    Material teleportWipeMat;
+    Material skipWipeMat;
+    Material activeWipeMat;
     Image transitionEmblem;
     static readonly int PropProgress = Shader.PropertyToID("_Progress");
     static readonly int PropAspect   = Shader.PropertyToID("_CanvasAspect");
@@ -40,7 +45,21 @@ public class ScreenFader : MonoBehaviour
         Instance = this;
         EnsurePixelWipeMaterial();
         EnsureTransitionEmblem();
+        EnsureTopSorting();
         Hide();
+    }
+
+    void EnsureTopSorting()
+    {
+        if (group == null) return;
+        var c = group.GetComponent<Canvas>();
+        if (c == null) c = group.GetComponentInParent<Canvas>();
+        if (c != null)
+        {
+            c.overrideSorting = true;
+            c.sortingOrder = Mathf.Max(c.sortingOrder, 500);
+        }
+        group.transform.SetAsLastSibling();
     }
 
     void EnsureTransitionEmblem()
@@ -63,21 +82,29 @@ public class ScreenFader : MonoBehaviour
 
     void EnsurePixelWipeMaterial()
     {
-        if (pixelWipeMat != null) return;
-        var template = Resources.Load<Material>("PixelHUD/PixelGridTransitionMat");
-        if (template != null)
-        {
-            pixelWipeMat = new Material(template);
-            return;
-        }
-        Shader sh = Shader.Find("UI/Pixel Grid Transition");
-        if (sh == null) sh = Shader.Find("UI/Chevron Wipe");
-        if (sh != null) pixelWipeMat = new Material(sh);
+        if (sceneWipeMat == null)
+            sceneWipeMat = LoadWipeMat("PixelHUD/PixelGridTransitionMat", "UI/Pixel Grid Transition", "UI/Chevron Wipe");
+        if (teleportWipeMat == null)
+            teleportWipeMat = LoadWipeMat("PixelHUD/PixelTeleportTransitionMat", "UI/Pixel Teleport Wipe", "UI/Pixel Grid Transition");
+        if (skipWipeMat == null)
+            skipWipeMat = LoadWipeMat("PixelHUD/PixelSkipTransitionMat", "UI/Pixel Skip Wipe", "UI/Pixel Grid Transition");
+        if (activeWipeMat == null) activeWipeMat = sceneWipeMat;
+    }
+
+    static Material LoadWipeMat(string resPath, string primaryShader, string fallbackShader)
+    {
+        var template = Resources.Load<Material>(resPath);
+        if (template != null) return new Material(template);
+        Shader sh = Shader.Find(primaryShader);
+        if (sh == null && !string.IsNullOrEmpty(fallbackShader)) sh = Shader.Find(fallbackShader);
+        return sh != null ? new Material(sh) : null;
     }
 
     void OnDestroy()
     {
-        if (pixelWipeMat != null) Destroy(pixelWipeMat);
+        if (sceneWipeMat != null) Destroy(sceneWipeMat);
+        if (teleportWipeMat != null) Destroy(teleportWipeMat);
+        if (skipWipeMat != null) Destroy(skipWipeMat);
     }
 
     void Hide()
@@ -103,31 +130,53 @@ public class ScreenFader : MonoBehaviour
     IEnumerator TeleportRoutine(Action move)
     {
         Busy = true;
-        Show(skyStyle: false, null);
-        yield return Fade(0, 1, Mathf.Max(0.28f, teleportOut));
+        Show(skyStyle: false, null, WipeStyle.TeleportIris);
+        yield return Fade(0, 1, Mathf.Clamp(teleportOut, 0.22f, 0.28f));
         move?.Invoke();
         yield return null;
-        yield return Fade(1, 0, Mathf.Max(0.32f, teleportIn));
+        yield return Fade(1, 0, Mathf.Clamp(teleportIn, 0.24f, 0.30f));
         Hide();
         Busy = false;
     }
+
+    bool coverActive;
+    string queuedScene;
+    string queuedSceneText;
 
     // ---------------- cover / uncover without loading (e.g. home screen -> game) ----------------
     public void Cover(Action whileCovered)
     {
         if (group == null) { whileCovered?.Invoke(); return; }
         if (Busy) { whileCovered?.Invoke(); return; }
+        Busy = true;
         StartCoroutine(CoverRoutine(whileCovered));
     }
 
     IEnumerator CoverRoutine(Action whileCovered)
     {
         Busy = true;
-        Show(skyStyle: false, null);
-        yield return Fade(0, 1, Mathf.Max(0.30f, teleportOut));
+        coverActive = true;
+        queuedScene = null;
+        queuedSceneText = null;
+        Show(skyStyle: false, null, WipeStyle.SkipShutters);
+        GameAudio.PlayTransitionIn();
+        yield return Fade(0, 1, 0.24f);
         whileCovered?.Invoke();
         yield return null;
-        yield return Fade(1, 0, Mathf.Max(0.45f, sceneIn));
+        coverActive = false;
+
+        // if skipping dialogue triggered a minigame scene load keep the wipe closed and load right away
+        if (!string.IsNullOrEmpty(queuedScene))
+        {
+            string nextScene = queuedScene;
+            string nextText = queuedSceneText;
+            queuedScene = null;
+            queuedSceneText = null;
+            yield return LoadFromCoveredRoutine(nextScene, nextText);
+            yield break;
+        }
+
+        yield return Fade(1, 0, 0.28f);
         Hide();
         Busy = false;
     }
@@ -136,30 +185,39 @@ public class ScreenFader : MonoBehaviour
     public void LoadScene(string scene, string text)
     {
         if (group == null) { SceneManager.LoadScene(scene); return; }
+        if (coverActive)
+        {
+            queuedScene = scene;
+            queuedSceneText = text;
+            return;
+        }
         if (Busy) return;
         // lock gameplay input immediately during scene change without pausing time
         Busy = true;
         StartCoroutine(LoadRoutine(scene, text));
     }
 
-    IEnumerator LoadRoutine(string scene, string text)
+    IEnumerator LoadFromCoveredRoutine(string scene, string text)
     {
-        Busy = true;
-        Show(skyStyle: true, text);
-        // 1. Pixel diamond wipe IN (covering the current scene)
-        yield return Fade(0, 1, Mathf.Max(0.45f, sceneOut));
+        baseText = text ?? "";
+        bool showLabel = baseText.Length > 0;
+        if (label != null) label.text = baseText;
+        if (labelBand != null) labelBand.SetActive(showLabel);
+        if (label != null) label.gameObject.SetActive(showLabel);
+        if (transitionEmblem != null)
+        {
+            transitionEmblem.transform.SetAsLastSibling();
+            transitionEmblem.gameObject.SetActive(showLabel);
+        }
 
-        // 2. Load the target scene asynchronously while keeping the emblem animating
         var op = SceneManager.LoadSceneAsync(scene);
         while (!op.isDone) { Animate(); yield return null; }
 
-        // 3. Consume 2 post-load frames so the heavy scene-load deltaTime spike finishes BEFORE holding/opening!
         yield return null;
         yield return null;
 
-        // 4. Hold cleanly with the bobbing NYP Cloud emblem + "Loading..." text visible
         float hold = 0f;
-        float holdTarget = Mathf.Max(0.45f, minHold);
+        float holdTarget = Mathf.Clamp(minHold, 0.26f, 0.36f);
         while (hold < holdTarget)
         {
             hold += Mathf.Min(Time.unscaledDeltaTime, 0.033f);
@@ -167,29 +225,61 @@ public class ScreenFader : MonoBehaviour
             yield return null;
         }
 
-        // 5. Pixel diamond wipe OUT (revealing the new scene smoothly!)
-        yield return Fade(1, 0, Mathf.Max(0.50f, sceneIn));
+        yield return Fade(1, 0, Mathf.Clamp(sceneIn, 0.32f, 0.42f));
+        Hide();
+        Busy = false;
+    }
+
+    IEnumerator LoadRoutine(string scene, string text)
+    {
+        Busy = true;
+        Show(skyStyle: true, text, WipeStyle.SceneGrid);
+        GameAudio.PlayTransitionIn();
+        // pixel diamond wipe in covering the current scene
+        yield return Fade(0, 1, Mathf.Clamp(sceneOut, 0.30f, 0.40f));
+
+        var op = SceneManager.LoadSceneAsync(scene);
+        while (!op.isDone) { Animate(); yield return null; }
+
+        yield return null;
+        yield return null;
+
+        // hold briefly with the bobbing nyp cloud emblem and loading text
+        float hold = 0f;
+        float holdTarget = Mathf.Clamp(minHold, 0.26f, 0.36f);
+        while (hold < holdTarget)
+        {
+            hold += Mathf.Min(Time.unscaledDeltaTime, 0.033f);
+            Animate();
+            yield return null;
+        }
+
+        yield return Fade(1, 0, Mathf.Clamp(sceneIn, 0.32f, 0.42f));
         Hide();
         Busy = false;
     }
 
     // ---------------- pieces ----------------
-    void Show(bool skyStyle, string text)
+    void Show(bool skyStyle, string text, WipeStyle style = WipeStyle.SceneGrid)
     {
         EnsurePixelWipeMaterial();
         EnsureTransitionEmblem();
+        EnsureTopSorting();
+        activeWipeMat = style == WipeStyle.TeleportIris ? teleportWipeMat
+            : style == WipeStyle.SkipShutters ? skipWipeMat
+            : sceneWipeMat;
         group.gameObject.SetActive(true);
         group.blocksRaycasts = true;
         if (solid != null)
         {
             solid.gameObject.SetActive(true);
             solid.enabled = true;
-            if (pixelWipeMat != null)
+            if (activeWipeMat != null)
             {
-                solid.material = pixelWipeMat;
+                solid.material = activeWipeMat;
                 solid.color = Color.white;
-                pixelWipeMat.SetFloat(PropAspect, Screen.width / Mathf.Max(1f, (float)Screen.height));
-                pixelWipeMat.SetFloat(PropProgress, 0f);
+                activeWipeMat.SetFloat(PropAspect, Screen.width / Mathf.Max(1f, (float)Screen.height));
+                activeWipeMat.SetFloat(PropProgress, 0f);
                 solid.SetMaterialDirty();
             }
         }
@@ -219,7 +309,7 @@ public class ScreenFader : MonoBehaviour
     IEnumerator Fade(float from, float to, float seconds)
     {
         bool closing = to > from;
-        if (pixelWipeMat != null && solid != null)
+        if (activeWipeMat != null && solid != null)
         {
             group.alpha = 1f;
             float pStart = closing ? 0f : 1f;
@@ -230,22 +320,22 @@ public class ScreenFader : MonoBehaviour
                 if (label) label.gameObject.SetActive(false);
                 if (transitionEmblem) transitionEmblem.gameObject.SetActive(false);
             }
-            pixelWipeMat.SetFloat(PropAspect, Screen.width / Mathf.Max(1f, (float)Screen.height));
-            pixelWipeMat.SetFloat(PropProgress, pStart);
+            activeWipeMat.SetFloat(PropAspect, Screen.width / Mathf.Max(1f, (float)Screen.height));
+            activeWipeMat.SetFloat(PropProgress, pStart);
             solid.SetMaterialDirty();
 
             float t = 0f;
-            float dur = Mathf.Max(0.28f, seconds);
+            float dur = Mathf.Max(0.14f, seconds);
             while (t < dur)
             {
-                // Clamp dt to 33ms so scene-load stalls NEVER skip the outward wipe!
+                // clamp dt to 33ms so scene load stalls never skip the outward wipe
                 t += Mathf.Min(Time.unscaledDeltaTime, 0.033f);
                 float k = Mathf.Clamp01(t / dur);
-                pixelWipeMat.SetFloat(PropProgress, Mathf.Lerp(pStart, pEnd, k));
+                activeWipeMat.SetFloat(PropProgress, Mathf.Lerp(pStart, pEnd, k));
                 Animate();
                 yield return null;
             }
-            pixelWipeMat.SetFloat(PropProgress, pEnd);
+            activeWipeMat.SetFloat(PropProgress, pEnd);
             if (closing && pendingShowLabel)
             {
                 if (labelBand) labelBand.SetActive(true);

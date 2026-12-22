@@ -23,8 +23,8 @@ public class GameAudio : MonoBehaviour
     public AudioClip questComplete;
 
     [Header("Volume")]
-    [Range(0, 1)] public float musicVolume = 0.35f;
-    [Range(0, 1)] public float sfxVolume = 0.8f;
+    [Range(0, 1)] public float musicVolume = 0.28f;
+    [Range(0, 1)] public float sfxVolume = 0.65f;
     public float musicFadeSeconds = 0.8f;
 
     [Header("Scenes with their own audio")]
@@ -32,7 +32,7 @@ public class GameAudio : MonoBehaviour
     [Tooltip("Scenes where the main music keeps playing but quieter")]
     public string[] quietMusicInScenes = { };
     [Range(0, 1)] public float quietMusicScale = 0.6f;
-    public string[] clickOffInScenes = { "LLM_Minigame" };
+    public string[] clickOffInScenes = { };
 
     AudioSource musicSource, sfxSource;
     Coroutine fade;
@@ -110,22 +110,27 @@ public class GameAudio : MonoBehaviour
     public void SetMusicVolume(float v) { musicVolume = Mathf.Clamp01(v); if (musicSource.isPlaying) musicSource.volume = musicVolume; }
 
     // ---------------- sfx ----------------
-    public void Play(AudioClip clip, float volume = 1f)
+    public void Play(AudioClip clip, float volume = 1f, float pitch = 1f)
     {
-        if (clip != null) sfxSource.PlayOneShot(clip, sfxVolume * volume);
+        if (clip == null || sfxSource == null) return;
+        sfxSource.pitch = pitch;
+        sfxSource.PlayOneShot(clip, sfxVolume * volume);
     }
 
-    public static void PlayClick() { if (Instance) Instance.Play(Instance.uiClick, 0.8f); }
-    public static void PlayInteract() { if (Instance) Instance.Play(Instance.interact); }
+    public static void PlayClick() { if (Instance) Instance.Play(Instance.uiClick, 0.55f, Random.Range(0.97f, 1.03f)); }
+    public static void PlayInteract() { if (Instance) Instance.Play(Instance.interact, 0.38f, 1f); }
+    public static void PlayDialogueAdvance() { if (Instance) Instance.Play(Instance.dialogueBlip, 0.42f, 1f); }
+    public static void PlayTransitionIn() { if (Instance) Instance.Play(Instance.teleport, 0.36f, 0.94f); }
+    public static void PlayTransitionOut() { if (Instance) Instance.Play(Instance.teleport, 0.30f, 1.12f); }
 
-    void OnTeleportStarted() => Play(teleport, 0.7f);
+    void OnTeleportStarted() => Play(teleport, 0.44f, 1f);
 
     void OnQuestsChanged()
     {
         var qm = QuestManager.Instance;
         if (qm == null) return;
         int done = qm.CompletedNames().Count;
-        if (lastDone >= 0 && done > lastDone) Play(questComplete, 0.55f);
+        if (lastDone >= 0 && done > lastDone) Play(questComplete, 0.36f, 1f);
         lastDone = done;
     }
 
@@ -133,16 +138,23 @@ public class GameAudio : MonoBehaviour
     {
         string scene = SceneManager.GetActiveScene().name;
 
-        // UI button clicks (mouse or touch)
-        if (PointerPressed(out Vector2 pos) && System.Array.IndexOf(clickOffInScenes, scene) < 0 && OverButton(pos))
+        // ui button clicks across scenes only when input is not locked by animation or transition
+        if (!ScreenFader.IsTransitioning && !FrontEndUI.IsMenuInputLocked
+            && PointerPressed(out Vector2 pos) && System.Array.IndexOf(clickOffInScenes, scene) < 0 && OverButton(pos))
             PlayClick();
 
-        // E: interact with something / advance dialogue
+        // play click when toggling pause menu with escape key
+#if ENABLE_INPUT_SYSTEM
+        if (!ScreenFader.IsTransitioning && !FrontEndUI.IsMenuInputLocked
+            && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !TypingGuard.IsTyping)
+            PlayClick();
+#endif
+
+        // interact sound when pressing e on a world target outside dialogue
         if (InteractPressed())
         {
             var dm = DialogueManager.Instance;
-            if (dm != null && dm.IsDialogueRunning) Play(dialogueBlip, 0.6f);
-            else
+            if (dm == null || !dm.IsDialogueRunning)
             {
                 var player = GameObject.FindWithTag("Player");
                 var pi = player != null ? player.GetComponent<PlayerInteraction>() : null;

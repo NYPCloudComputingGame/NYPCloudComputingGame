@@ -75,11 +75,22 @@ public class LLM_Minigame_UIController : MonoBehaviour
 
     private string previousInputText = "";
     private bool suppressTypingAudio = false;
+    private bool phoneOnlyMode = false;
 
     public string CurrentGuardDialogue => fullCurrentLine;
     public TMP_InputField PlayerInputField => playerInputField;
     public TMP_FontAsset DialogueFont => dialogueText != null ? dialogueText.font : null;
     public bool SuppressHotkeyPrompt { get; set; }
+
+    public void SetPhoneOnlyMode(bool enabled)
+    {
+        phoneOnlyMode = enabled;
+        if (phoneOnlyMode)
+        {
+            DeactivateInputField();
+            if (phoneSlideButton != null) phoneSlideButton.SnapOut();
+        }
+    }
 
     private void Awake()
     {
@@ -199,7 +210,7 @@ public class LLM_Minigame_UIController : MonoBehaviour
                     onRestartChosen?.Invoke();
             });
             var lbl = winRestartButton.GetComponentInChildren<TMP_Text>(true);
-            if (lbl != null) lbl.text = "BACK TO MAP";
+            if (lbl != null) lbl.text = QuestNavigator.LaunchedFromMainMenu ? "BACK TO MENU" : "BACK TO MAP";
         }
 
         for (int i = 0; i < presetButtons.Length; i++)
@@ -246,8 +257,8 @@ public class LLM_Minigame_UIController : MonoBehaviour
             return;
         }
 
-        // tab switches between clipboard and phone
-        if (Input.GetKeyDown(togglePropKey))
+        // tab switches between clipboard and phone unless locked to offline phone mcq mode
+        if (!phoneOnlyMode && Input.GetKeyDown(togglePropKey))
         {
             if (playerInputField != null)
             {
@@ -298,8 +309,8 @@ public class LLM_Minigame_UIController : MonoBehaviour
                 }
             }
 
-            // clipboard active: maintain focus
-            if (playerInputField != null && !playerInputField.isFocused)
+            // keep clipboard auto focused only on desktop so mobile keyboard only opens when tapping the input field directly
+            if (!LLM_Minigame_MobileLayout.IsMobileMode && playerInputField != null && !playerInputField.isFocused)
             {
                 playerInputField.ActivateInputField();
             }
@@ -329,9 +340,12 @@ public class LLM_Minigame_UIController : MonoBehaviour
             suppressTypingAudio = false;
 
             playerInputField.interactable = true;
-            playerInputField.ActivateInputField();
-            playerInputField.Select();
-            playerInputField.caretPosition = playerInputField.text.Length;
+            if (!LLM_Minigame_MobileLayout.IsMobileMode)
+            {
+                playerInputField.ActivateInputField();
+                playerInputField.Select();
+                playerInputField.caretPosition = playerInputField.text.Length;
+            }
         }
     }
 
@@ -349,10 +363,17 @@ public class LLM_Minigame_UIController : MonoBehaviour
     {
         if (phoneSlideButton != null)
         {
-            Sprite targetIcon = propController.IsClipboardActive() ? phoneIcon : clipboardIcon;
-            if (targetIcon != null) phoneSlideButton.SetIcon(targetIcon);
-            else phoneSlideButton.SetText(propController.IsClipboardActive() ? "PHONE" : "TYPE");
-            phoneSlideButton.SlideIn();
+            if (phoneOnlyMode)
+            {
+                phoneSlideButton.SnapOut();
+            }
+            else
+            {
+                Sprite targetIcon = propController.IsClipboardActive() ? phoneIcon : clipboardIcon;
+                if (targetIcon != null) phoneSlideButton.SetIcon(targetIcon);
+                else phoneSlideButton.SetText(propController.IsClipboardActive() ? "PHONE" : "TYPE");
+                phoneSlideButton.SlideIn();
+            }
         }
 
         // chat button only appears if player has already submitted an answer
@@ -462,12 +483,22 @@ public class LLM_Minigame_UIController : MonoBehaviour
 
         if (currentPresets != null && index < currentPresets.Length)
         {
+            string fullSentence = currentPresets[index].fullDialogue;
+            // in offline phone mcq mode submit the picked reply directly without switching to clipboard
+            if (phoneOnlyMode)
+            {
+                hasPastAnswer = true;
+                DeactivateInputField();
+                UpdateHotkeyPrompt("");
+                onPlayerSpeaks?.Invoke(fullSentence);
+                return;
+            }
+
             // lock send button and input until phone preset finishes typing onto clipboard
             isAutoTypingPreset = true;
             if (sendButton != null) sendButton.interactable = false;
             DeactivateInputField();
             UpdateHotkeyPrompt("");
-            string fullSentence = currentPresets[index].fullDialogue;
             propController.SelectPhonePresetToClipboard(fullSentence, playerInputField, () =>
             {
                 isAutoTypingPreset = false;
@@ -518,6 +549,12 @@ public class LLM_Minigame_UIController : MonoBehaviour
         string c3 = GetCleanKeyName(phoneChoice3Key);
 
         string pastLine = hasPastAnswer ? "\n<color=#E8505B>[" + reviewLabel + "]</color> Past" : "";
+
+        if (phoneOnlyMode)
+        {
+            UpdateHotkeyPrompt("<color=#FFE600>[" + c1 + "-" + c3 + "]</color> Pick Reply" + pastLine);
+            return;
+        }
 
         if (propController.IsClipboardActive())
         {
@@ -601,9 +638,9 @@ public class LLM_Minigame_UIController : MonoBehaviour
 
         while (true)
         {
-            if (dotCount == 1) dialogueText.text = "Thinking.";
-            else if (dotCount == 2) dialogueText.text = "Thinking..";
-            else dialogueText.text = "Thinking...";
+            if (dotCount == 1) dialogueText.text = "Mr. Tan is thinking.";
+            else if (dotCount == 2) dialogueText.text = "Mr. Tan is thinking..";
+            else dialogueText.text = "Mr. Tan is thinking...";
 
             dotCount++;
             if (dotCount > 3) dotCount = 1;
@@ -774,7 +811,7 @@ public class LLM_Minigame_UIController : MonoBehaviour
             var lbl = winRestartButton.GetComponentInChildren<TMP_Text>(true);
             if (lbl != null)
             {
-                lbl.text = "BACK TO MAP";
+                lbl.text = QuestNavigator.LaunchedFromMainMenu ? "BACK TO MENU" : "BACK TO MAP";
                 lbl.enableAutoSizing = false;
                 lbl.fontSize = 24f;
             }

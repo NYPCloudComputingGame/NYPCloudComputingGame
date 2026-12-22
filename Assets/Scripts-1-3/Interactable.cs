@@ -15,8 +15,19 @@ public class Interactable : MonoBehaviour
 
     private bool hasInteracted;
 
-    public string Prompt => prompt;
     public void SetPrompt(string text) { prompt = text; }
+    public string Prompt
+    {
+        get
+        {
+            // show plain talk prompt for key quest npcs instead of start minigame labels
+            if (GetComponent<QuestNpcState>() != null || GetComponent<MinigameLauncher>() != null
+                || (dialogueTrigger != null && !string.IsNullOrEmpty(prompt) && prompt.StartsWith("Start ", System.StringComparison.OrdinalIgnoreCase)))
+                return "Talk";
+            // the map scene still has two old names saved
+            return prompt == null ? null : prompt.Replace("Nimbus", "Bez").Replace("Ray (Server Admin)", "Wei Li");
+        }
+    }
     public Collider2D InteractionArea => interactionArea;
     public UnityEvent OnInteract => onInteract;
     public void ClearDialogueTrigger() { dialogueTrigger = null; }

@@ -37,16 +37,19 @@ public class QuestManager : MonoBehaviour
     // The CloudNetworkMeter (progress bar)
     public CloudNetworkMeter meter;
 
-    // bonus quests by name (also tick "optional" on the quest). Not needed for 100% or to finish the game.
-    // The Harness Game is a bonus again: the first 3 quests = 100%, Nimbus offers Harness at the end.
-    public static readonly string[] OptionalQuests = { "Harness Game" };
+    // all four quests including harness game are required to reach 100 percent and unlock hall of fame
+    public static readonly string[] OptionalQuests = { };
     public static bool IsOptional(Quest q) => q != null && (q.optional || System.Array.IndexOf(OptionalQuests, q.questName) >= 0);
     public bool IsOptional(string questName) => IsOptional(quests.Find(x => x.questName == questName));
 
-    // What players see for a quest id. "Wire Game" is still the id (saves, map, story) but the minigame is now Algorithm Chef.
+    // display names shown to players while keeping internal quest ids unchanged
     public static string Shown(string questName) =>
-        questName == "Download/Upload Game" ? "File Transfer" : questName == "Wire Game" ? "Algorithm Chef" : questName;
-    public static string ShownText(string text) => string.IsNullOrEmpty(text) ? text : text.Replace("Wire Game", "Algorithm Chef");
+        questName == "Download/Upload Game" ? "VPC Firewall" : questName == "Wire Game" ? "Algorithm Chef" : questName;
+    public static string ShownText(string text) => string.IsNullOrEmpty(text)
+        ? text
+        : text.Replace("Wire Game", "Algorithm Chef")
+              .Replace("Download/Upload Game", "VPC Firewall")
+              .Replace("File Transfer", "VPC Firewall");
 
     // Fired whenever a quest is completed or progress is loaded (quest panel listens to this)
     public event Action OnQuestsChanged;
@@ -58,9 +61,16 @@ public class QuestManager : MonoBehaviour
         if (Instance != null && Instance != this) { enabled = false; return; }   // duplicate copy is removed by PersistentRoot
         Instance = this;
 
-        // the Wire Game quest now opens the Algorithm Chef minigame (even if a scene copy still says WireGame)
+        // wire game opens algorithm chef and harness game is required as the final 25 percent quest
         foreach (Quest q in quests)
+        {
             if (q.questName == "Wire Game" && (string.IsNullOrEmpty(q.sceneName) || q.sceneName == "WireGame")) q.sceneName = "AlgorithmChef";
+            if (q.questName == "Harness Game")
+            {
+                q.optional = false;
+                q.unlockAfterOthers = true;
+            }
+        }
 
         foreach (Quest q in quests)
             foreach (QuestCompleteTrigger t in q.triggers)
@@ -78,6 +88,9 @@ public class QuestManager : MonoBehaviour
     // ---------------- completing ----------------
     public void CompleteQuest(string questName)
     {
+        // never mark or save quest progress during main menu quick play
+        if (QuestNavigator.LaunchedFromMainMenu) return;
+
         Quest q = quests.Find(x => x.questName == questName);
 
         if (q == null)
@@ -114,7 +127,7 @@ public class QuestManager : MonoBehaviour
 
     public bool IsUnlocked(string questName) => IsUnlocked(quests.Find(x => x.questName == questName));
 
-    // Cloud Network bar: only the required quests count, so the first 3 = 100% (Harness is a bonus)
+    // cloud network bar counts all four required quests including harness game at 25 percent each
     public float Progress
     {
         get
