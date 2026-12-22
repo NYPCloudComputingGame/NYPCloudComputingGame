@@ -97,10 +97,13 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
 {
     [Header("AI backend (Vertex primary, OpenRouter backup)")]
     [SerializeField] private string backendUrl = "";
+#pragma warning disable 0414   // only read in the WebGL build
     [SerializeField] private string browserBackendUrl = "https://nyp-game-ai-jx6fyzmahq-as.a.run.app";
+#pragma warning restore 0414
     [SerializeField] private int timeoutSeconds = 40;
 
     private readonly List<LLM_Minigame_ChatMessage> chatHistory = new List<LLM_Minigame_ChatMessage>();
+    private readonly List<string> said = new List<string>();   // every player reply this game (chatHistory is trimmed)
     private string sessionId = Guid.NewGuid().ToString();
     private string gameKey = "";
     private UnityWebRequest activeRequest;
@@ -137,6 +140,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
     public LLM_Minigame_ResponseData GetInstantOpeningLine()
     {
         chatHistory.Clear();
+        said.Clear();
         return new LLM_Minigame_ResponseData
         {
             guardDialogue = "BYTE crashed in the <color=#E60012>Traffic Storm</color> and needs a reboot inside my <color=#00A3FF>Server Room</color> - give me one good reason to let you in.",
@@ -170,7 +174,9 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
             (endpoint.Scheme != "https" && !(endpoint.IsLoopback && endpoint.Scheme == "http")))
         {
             Debug.LogWarning("AI backend is not configured; using offline dialogue.");
-            onComplete?.Invoke(GetOfflineResponse()); yield break;
+            LLM_Minigame_ResponseData scripted = GetOfflineResponse(playerText, currentTrust);
+            said.Add(playerText);
+            onComplete?.Invoke(scripted); yield break;
         }
         int requestGeneration = generation;
         LLM_Minigame_ResponseData completedResponse = null;
@@ -210,9 +216,10 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
             if (request.result != UnityWebRequest.Result.Success || handler.Failed || !IsValid(completedResponse))
             {
                 Debug.LogWarning("AI unavailable (" + request.responseCode + ", " + errorCode + "); using offline dialogue.");
-                completedResponse = GetOfflineResponse();
+                completedResponse = GetOfflineResponse(playerText, currentTrust);
             }
         }
+        said.Add(playerText);
         chatHistory.Add(new LLM_Minigame_ChatMessage { role = "user", content = playerText });
         // Choices need not be resent on later turns. Keep the narrative context compact.
         LLM_Minigame_HistoryReply historyReply = new LLM_Minigame_HistoryReply
@@ -238,6 +245,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         if (activeRequest != null) { activeRequest.Abort(); activeRequest.Dispose(); activeRequest = null; }
         StopAllCoroutines();
         chatHistory.Clear();
+        said.Clear();
         sessionId = Guid.NewGuid().ToString();
     }
 
@@ -308,13 +316,11 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         return presets.ToArray();
     }
 
-    private static LLM_Minigame_ResponseData GetOfflineResponse()
+    // the AI can't answer: the scripted Mr. Tan takes this turn, so the quest can still be finished
+    private LLM_Minigame_ResponseData GetOfflineResponse(string playerText, float currentTrust)
     {
-        return new LLM_Minigame_ResponseData
-        {
-            guardDialogue = "The connection is taking a break. Stay with your tour guide and try me again in a moment.",
-            emotionKey = "Neutral", trustChange = 0f, reasonTag = "", isDeadEnd = false,
-            deadEndReason = "", presetOptions = DefaultPresets()
-        };
+        LLM_Minigame_ResponseData reply = LLM_Minigame_OfflineGuard.Reply(playerText, currentTrust, said);
+        reply.presetOptions = LLM_Minigame_OfflineGuard.Presets(said.Count + 1);
+        return reply;
     }
 }

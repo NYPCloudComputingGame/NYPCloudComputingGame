@@ -50,10 +50,8 @@ public class DialogueManager : MonoBehaviour
     [SerializeField] private Image cinematicPortraitImage;
     [SerializeField] private RectTransform cinematicPortraitRect;
     [SerializeField] private Image portraitDarkImage;
-    [SerializeField] private float targetDarkAlpha = 0.65f;
     [SerializeField] private float portraitSlideDistance = 28f;
     [SerializeField] private float portraitAnimDuration = 0.18f;
-    [SerializeField] private float portraitDarkFadeDuration = 0.18f;
     [SerializeField] private AnimationCurve portraitSlideCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
     [SerializeField] private AnimationCurve portraitDarkCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
 
@@ -66,7 +64,6 @@ public class DialogueManager : MonoBehaviour
     [Header("Continue Prompt")]
     [SerializeField] private GameObject cinematicContinuePrompt;
     [SerializeField] private RectTransform continuePromptRect;
-    [SerializeField] private float promptBobDistanceX = 8f;
     [SerializeField] private float promptBobSpeed = 3.2f;
     [SerializeField] private AnimationCurve promptBobCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
 
@@ -74,9 +71,6 @@ public class DialogueManager : MonoBehaviour
     [HideInInspector] [SerializeField] private GameObject choiceContainer;
     [HideInInspector] [SerializeField] private Button[] choiceButtons;
     [HideInInspector] [SerializeField] private TMP_Text[] choiceButtonTexts;
-    [HideInInspector] [SerializeField] private float choiceSlideDistanceX = 60f;
-    [HideInInspector] [SerializeField] private float choiceAnimDuration = 0.22f;
-    [HideInInspector] [SerializeField] private float choiceStaggerDelay = 0.08f;
     [HideInInspector] [SerializeField] private AnimationCurve choiceEntranceCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
 
     [Header("HUD Elements to Hide")]
@@ -95,7 +89,6 @@ public class DialogueManager : MonoBehaviour
     private int lastAdvanceFrame = -1;
     private bool isTyping = false;
     private bool isRunningCutsceneEvent = false;
-    private bool activeEventsWaitForExit = false;
     private Action onCompleteCallback;
 
     private Coroutine lineSequenceRoutine;

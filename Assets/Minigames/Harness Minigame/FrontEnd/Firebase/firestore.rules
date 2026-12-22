@@ -1,5 +1,5 @@
 rules_version = '2';
-// NYP Open House game - Firestore rules (this is the copy published in the Firebase console, Dec 2026).
+// NYP Open House game - Firestore rules. This is the copy published in the Firebase console on 22 Dec 2026.
 // Paste into Firebase console > Firestore Database > Rules > Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -19,7 +19,8 @@ service cloud.firestore {
       allow list: if isAdmin();   // only the admin page can see the whole list
 
       function validAccount(d) {
-        return d.keys().hasOnly(['name', 'email', 'salt', 'hash', 'createdAt', 'done', 'updatedAt', 'lastLogin', 'loginCount'])
+        return d.keys().hasOnly(['name', 'email', 'salt', 'hash', 'createdAt', 'done'])
+          && d.createdAt is timestamp
           && d.name is string && d.name.size() > 0 && d.name.size() <= 60
           && d.email is string && d.email.size() <= 100
           && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
@@ -34,13 +35,13 @@ service cloud.firestore {
       // progress saving: may only change the quest list + timestamp
       allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'updatedAt'])
           && request.resource.data.done is list
-          && request.resource.data.done.size() <= 10)
-        // or: signing up again with the email of an old account made before passwords (no hash yet)
+          && request.resource.data.done.size() <= 4
+          && request.resource.data.done.hasOnly(['Wire Game', 'Download/Upload Game', 'LLM Game', 'Harness Game'])
+          && request.resource.data.updatedAt is timestamp)
         // or: login stats for the admin page (server time + count up by one)
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLogin', 'loginCount'])
           && request.resource.data.lastLogin == request.time
-          && request.resource.data.loginCount is int)
-        || (!('hash' in resource.data) && validAccount(request.resource.data));
+          && request.resource.data.loginCount == resource.data.get('loginCount', 0) + 1);
 
       allow delete: if isAdmin();
     }
@@ -48,6 +49,7 @@ service cloud.firestore {
     // phone numbers from sign-up: the game can only add one (never read it back); QC admin reads / deletes
     match /contacts/{playerId} {
       allow create: if request.resource.data.keys().hasOnly(['phone', 'updatedAt'])
+        && request.resource.data.updatedAt is timestamp
         && request.resource.data.phone is string
         && request.resource.data.phone.matches('^[+]?[0-9]{8,15}$');
       allow read, delete: if isAdmin();

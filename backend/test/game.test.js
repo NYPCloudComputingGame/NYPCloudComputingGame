@@ -57,23 +57,40 @@ test('twenty simultaneous players stream replies; all leases are released', asyn
   assert.equal(Object.keys(store.state.leases).length, 0);
 });
 
-test('fallback resets a partial reply and consumes a second attempt', async t => {
+test('fallback resets a partial reply and uses the backup allowance', async t => {
   const { post, store } = await fixture(t, { providers: {
     vertex: async (_m, _p, _s, emit) => { emit({ type: 'dialogue', text: 'partial' }); throw new Error('quota'); },
     openrouter: goodProvider,
   } });
   const { frames } = await post();
   assert.deepEqual(frames.map(f => f.type), ['dialogue', 'reset', 'dialogue', 'result']);
-  assert.equal(frames.at(-1).provider, 'openrouter'); assert.equal(store.state.counts.testTotal, 2);
+  assert.equal(frames.at(-1).provider, 'openrouter');
+  assert.equal(store.state.counts.testTotal, 1); assert.equal(store.state.counts.backupTotal, 1);
 });
 
-test('an exhausted allowance never routes around the cap through backup', async t => {
-  let backupCalls = 0;
-  const store = new MemoryStore(); store.state.counts.testTotal = LIMITS.testTotal - 1;
-  const { post } = await fixture(t, { store, providers: { vertex: async () => { throw new Error('failure'); },
-    openrouter: async () => { backupCalls++; } } });
-  const result = await post(); assert.equal(result.frames.at(-1).code, 'usage_limit'); assert.equal(backupCalls, 0);
-  assert.equal(store.state.counts.testTotal, LIMITS.testTotal);
+test('when the Google allowance is used up, players swap to the backup key and Google is not called', async t => {
+  let google = 0;
+  const store = new MemoryStore(); store.state.counts.testTotal = LIMITS.testTotal;
+  const { post } = await fixture(t, { store, providers: { vertex: async () => { google++; }, openrouter: goodProvider } });
+  const { frames } = await post();
+  assert.equal(frames.at(-1).type, 'result'); assert.equal(frames.at(-1).provider, 'openrouter'); assert.equal(google, 0);
+  assert.equal(store.state.counts.testTotal, LIMITS.testTotal); assert.equal(store.state.counts.backupTotal, 1);
+});
+
+test('a Google quota error (429) swaps to the backup key in the same turn', async t => {
+  const google = makeProviders(config, { auth: { getAccessToken: async () => 'test' },
+    fetchImpl: async () => new Response('quota', { status: 429 }) });
+  const { post } = await fixture(t, { providers: { vertex: google.vertex, openrouter: goodProvider } });
+  assert.equal((await post()).frames.at(-1).provider, 'openrouter');
+});
+
+test('no backup key, or both allowances used up, still refuses', async t => {
+  const used = () => { const s = new MemoryStore(); s.state.counts.testTotal = LIMITS.testTotal; return s; };
+  const noKey = await fixture(t, { store: used(), config: { openRouterKey: '' } });
+  assert.equal((await noKey.post()).frames.at(-1).code, 'usage_limit');
+  const both = used(); both.state.counts.backupTotal = LIMITS.backupTotal;
+  const { post } = await fixture(t, { store: both });
+  assert.equal((await post()).frames.at(-1).code, 'usage_limit');
 });
 
 test('same request returns cached result without a second provider bill', async t => {
@@ -143,7 +160,7 @@ test('public browser sessions cannot spend the event allowance or bypass the tes
   assert.equal((await post(turn(), 0, headers)).frames.at(-1).type, 'result');
   assert.equal(store.state.counts.testTotal, 1);
   assert.equal(store.state.counts.eventTotal, undefined);
-  store.state.counts.testTotal = LIMITS.testTotal;
+  store.state.counts.testTotal = LIMITS.testTotal; store.state.counts.backupTotal = LIMITS.backupTotal;
   assert.equal((await post(turn(), 0, headers)).frames.at(-1).code, 'usage_limit');
 });
 

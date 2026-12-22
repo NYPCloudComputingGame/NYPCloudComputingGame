@@ -121,6 +121,7 @@ InitTestScene*.unity*
 
 # WebGL build output (published separately to DenniXDReal/nyp-cloud-game)
 /WebBuild/
+/QA/
 /WebBuild.request
 /WebBuild.status
 
@@ -131,3 +132,9 @@ InitTestScene*.unity*
 *.jks
 /AppBuild.request
 /AppBuild.status
+
+# Automation bridge files and the local web build
+/*.request
+/*.status
+/WebBuild/
+/QA/

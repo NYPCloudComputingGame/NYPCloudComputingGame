@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
 
-// One font for ALL game text: Pixelify Sans SemiBold (a clean, readable pixel font).
+// One font for ALL game text (except Algorithm Chef, which uses the bolder Pixelify Sans).
 // Every TextMeshPro text - scene UI, pop-ups made in code, minigames, NPC name tags - is switched to it
 // when a scene loads and twice a second after that (for texts made later).
 // The font file is Assets/Resources/OHFont SDF.asset (copied from File Transfer Minigame/Fonts by UIFontSetup.cs).
@@ -38,6 +38,6 @@ public class UIFont : MonoBehaviour
     {
         if (!Enabled || Font == null) return;
         foreach (var t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            if (t != null && t.font != Font) t.font = Font;
+            if (t != null && t.font != Font && t.GetComponentInParent<AlgorithmChef>(true) == null) t.font = Font;   // Algorithm Chef keeps its own bold font
     }
 }

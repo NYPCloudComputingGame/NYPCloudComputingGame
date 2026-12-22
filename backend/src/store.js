@@ -16,7 +16,7 @@ export class FirestoreStore {
     return this.db.doc(`${this.deviceCollection}/${device}`);
   }
 
-  async begin(device, request, now) {
+  async begin(device, request, now, { backup = false } = {}) {
     const requestRef = this.db.doc(`gameAiRequests/${request.requestId}`);
     const phase = device.startsWith('browser-') ? 'test' : phaseAt(now).phase;
     const counter = this.counterRef(phase, device);
@@ -26,7 +26,7 @@ export class FirestoreStore {
       const state = { ...emptyState(), ...control.data(), requests: {} };
       if (state.disabled || global.data()?.disabled) throw new GameError('service_paused', 503);
       if (record.exists) state.requests[request.requestId] = record.data();
-      const result = admit(state, { device, request, now, quotaSlots: phase === 'event' ? 20 : 1 });
+      const result = admit(state, { device, request, now, quotaSlots: phase === 'event' ? 20 : 1, backup });
       if (!result.cached) {
         const requestData = state.requests[request.requestId];
         delete state.requests;
@@ -45,7 +45,7 @@ export class FirestoreStore {
       const state = { ...emptyState(), ...doc.data() };
       if (state.disabled || global.data()?.disabled || !state.leases[requestId] || state.leases[requestId].expires <= now)
         throw new GameError('service_paused', 503);
-      reserve(state, phase, day, phase === 'event' ? 20 : 1);
+      reserve(state, 'backup', day, phase === 'event' ? 20 : 1);
       delete state.requests;
       tx.set(counter, state);
     }, { maxAttempts: 8 });
@@ -67,8 +67,8 @@ export class FirestoreStore {
 // Only used by tests; production always uses Firestore and fails closed on errors.
 export class MemoryStore {
   state = emptyState();
-  async begin(device, request, now) { return admit(this.state, { device, request, now }); }
-  async fallback(phase, day) { reserve(this.state, phase, day); }
+  async begin(device, request, now, { backup = false } = {}) { return admit(this.state, { device, request, now, backup }); }
+  async fallback(phase, day) { reserve(this.state, 'backup', day); }
   async finish(requestId, result) {
     delete this.state.leases[requestId];
     this.state.requests[requestId].result = result;

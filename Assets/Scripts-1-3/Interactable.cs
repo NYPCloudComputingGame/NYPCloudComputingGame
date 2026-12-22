@@ -16,6 +16,7 @@ public class Interactable : MonoBehaviour
     private bool hasInteracted;
 
     public string Prompt => prompt;
+    public void SetPrompt(string text) { prompt = text; }
     public Collider2D InteractionArea => interactionArea;
     public UnityEvent OnInteract => onInteract;
     public void ClearDialogueTrigger() { dialogueTrigger = null; }

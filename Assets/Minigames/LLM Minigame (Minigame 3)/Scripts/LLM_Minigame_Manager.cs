@@ -39,9 +39,6 @@ public class LLM_Minigame_Manager : MonoBehaviour
     [Header("telemetry")]
     [SerializeField] private LLM_Minigame_Telemetry telemetry;
 
-    [Header("settings")]
-    [SerializeField] private int maxAttempts = 5;
-
     [Header("difficulty (Open House: slightly harder than the first easy mode)")]
     [Tooltip("Trust gains are multiplied by this, and are at least Min Gain")]
     [SerializeField] private float gainMultiplier = 1.2f;

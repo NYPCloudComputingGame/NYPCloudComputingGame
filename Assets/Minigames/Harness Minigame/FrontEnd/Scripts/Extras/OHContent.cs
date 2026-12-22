@@ -390,29 +390,14 @@ public static class OHContent
                     "Beginner certificate: <b>Microsoft Azure Fundamentals (AZ-900)</b>.\n" +
                     "At NYP SIT: <b>Cybersecurity & Digital Forensics (C54)</b> if you want to keep cloud systems safe.") },
 
+        // one page, no scrolling (school feedback, Dec 2026): everything is in blurb, details stays empty
         new Company { name = "Google Cloud", logo = "google-cloud", color = new Color32(66, 133, 244, 255),
-            blurb = "The same kind of data centres that run Google Search and YouTube, rented out to other businesses.",
-            details =
-                Sec("What is it?",
-                    "Google Cloud lets other businesses use the technology Google built for Search, Gmail and YouTube. " +
-                    "It is known for data analytics, AI and containers.") +
-                Sec("Popular services",
-                    "• <b>Compute Engine</b> - virtual servers\n" +
-                    "• <b>Cloud Storage</b> - files and backups\n" +
-                    "• <b>Cloud Run</b> - run an app without managing servers\n" +
-                    "• <b>BigQuery</b> - search through huge amounts of data in seconds\n" +
-                    "• <b>Vertex AI / Gemini</b> - build and use AI models\n" +
-                    "• <b>Google Kubernetes Engine</b> - Kubernetes, the tool for running containers, was first created at Google") +
-                Sec("Where is it?",
-                    "Google Cloud has a region in Singapore, along with many others around the world, joined by Google's own private network cables.") +
-                Sec("You've probably used it",
-                    "Spotify moved its systems onto Google Cloud. Many games and apps use it for player data and AI features.") +
-                Sec("Link to this game",
-                    "In the <b>LLM Game</b>, BYTE the AI guide runs in the cloud: your phone sends the question and big cloud servers do the thinking - the same idea as AI on Google Cloud.") +
-                Sec("Careers + where to start",
-                    "Data analyst, machine learning engineer, cloud developer.\n" +
-                    "Beginner certificates: <b>Cloud Digital Leader</b>, then <b>Associate Cloud Engineer</b>.\n" +
-                    "At NYP SIT: <b>Applied AI & Analytics (C43)</b>.") },
+            blurb = "The same kind of data centres that run Google Search and YouTube, rented out to other businesses.\n\n" +
+                "<color=#F5C04A><b>Known for</b></color>  data analytics (BigQuery) and AI (Gemini)\n" +
+                "<color=#F5C04A><b>Nearby</b></color>  it has data centres right here in Singapore\n" +
+                "<color=#F5C04A><b>In this game</b></color>  Mr. Tan in the LLM Game thinks on cloud servers like these\n" +
+                "<color=#F5C04A><b>Want to do this?</b></color>  look at Computing (C85) or Applied AI & Analytics (C43)",
+            details = "" },
 
         new Company { name = "Alibaba Cloud", logo = "alibaba-cloud", color = new Color32(255, 106, 0, 255),
             blurb = "Alibaba Group's cloud service - one of the biggest in Asia, with data centres right here in Singapore.",

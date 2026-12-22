@@ -84,6 +84,7 @@ static class StoryQA
         if (s != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(RunKey, false)) return;
         SessionState.SetBool(RunKey, false);
         log.Clear(); pass = fail = 0;
+        errors.Clear(); Application.logMessageReceived -= OnLog; Application.logMessageReceived += OnLog;
         stack.Clear();
         routine = Run();
         waitUntil = EditorApplication.timeSinceStartup + 1.5;
@@ -93,6 +94,8 @@ static class StoryQA
     {
         routine = null;
         stack.Clear();
+        Application.logMessageReceived -= OnLog;
+        Check(errors.Count == 0, "no errors in the Console", string.Join(" | ", errors));
         string head = DateTime.Now.ToString("HH:mm:ss") + (fail == 0 ? " PASSED " : " FAILED ") + pass + " ok, " + fail + " failed";
         File.WriteAllText(Status, head + "\n" + string.Join("\n", log));
         Debug.Log("[StoryQA] " + head + "\n" + string.Join("\n", log));
@@ -123,6 +126,67 @@ static class StoryQA
             yield return 0.25f;
         }
     }
+
+    // screenshot of the Game view into <project>/QA/<name>.png, to look at after the run
+    static IEnumerator Snap(string name)
+    {
+        string dir = Path.Combine(Root, "QA");
+        Directory.CreateDirectory(dir);
+        yield return 0.35f;
+        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+        yield return 0.35f;
+    }
+
+    static IEnumerator PlayChef(AlgorithmChef chef)
+    {
+        int shot = 0; string lastScreen = "";
+        chef.TestLoseStudent = 1;                    // lose the 2nd student on purpose: the game must carry on
+        int lostStudents = 0;
+        double start = EditorApplication.timeSinceStartup;
+        int most = 0; bool quiz = false, taught = false;
+        string map = QuestNavigator.Instance.mapSceneName;
+        while (chef != null && SceneManager.GetActiveScene().name != map && EditorApplication.timeSinceStartup - start < 300)
+        {
+            most = Mathf.Max(most, chef.StudentsStarted); lostStudents = Mathf.Max(lostStudents, chef.StudentsLost);
+            if (chef.InTutorial && !taught) { taught = true; AuditText("Algorithm Chef tutorial"); }
+            if (chef.OnQuiz && !quiz) { quiz = true; AuditText("Algorithm Chef quiz"); }
+            if (QuestManager.Instance.IsCompleted("Wire Game")) break;
+            if (chef.TestScreen != lastScreen && shot < 24)
+            {
+                lastScreen = chef.TestScreen;
+                if (lastScreen != "") yield return Snap("chef_" + (++shot).ToString("00") + "_" + lastScreen);
+            }
+            chef.TestStep();
+            yield return 0.2f;
+        }
+        Check(taught, "Algorithm Chef: tutorial runs and can be finished");
+        Check(most == 4, "Algorithm Chef: all 4 students played", most + " of 4");
+        Check(lostStudents == 1, "Algorithm Chef: losing a student shows the summary and moves on", lostStudents + " lost");
+        Check(quiz, "Algorithm Chef: reaches the quiz");
+        Note("Algorithm Chef took " + (int)(EditorApplication.timeSinceStartup - start) + "s");
+        for (int i = 0; i < 40 && !QuestManager.Instance.IsCompleted("Wire Game"); i++) yield return 0.25f;
+        bool won = QuestManager.Instance.IsCompleted("Wire Game");
+        Check(won, "Algorithm Chef: winning it completes the quest");
+        if (!won) QuestNavigator.FinishQuest("Wire Game");
+    }
+
+    // text that doesn't fit its box
+    static void AuditText(string where)
+    {
+        var bad = new List<string>();
+        foreach (var t in UnityEngine.Object.FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None))
+        {
+            if (!t.isActiveAndEnabled || string.IsNullOrWhiteSpace(t.text)) continue;
+            t.ForceMeshUpdate();
+            if (t.isTextOverflowing) bad.Add(t.name + " '" + (t.text.Length > 24 ? t.text.Substring(0, 24) : t.text) + "'");
+        }
+        Note(where + ": " + (bad.Count == 0 ? "all text fits" : bad.Count + " text(s) too big for their box: " + string.Join(", ", bad.Take(6))));
+    }
+
+    // errors in the Console during the run fail the test
+    static readonly List<string> errors = new List<string>();
+    static void OnLog(string msg, string trace, LogType type)
+    { if ((type == LogType.Error || type == LogType.Exception || type == LogType.Assert) && errors.Count < 10) errors.Add(msg.Split('\n')[0]); }
 
     static string Save => PlayerPrefs.GetString("nyp_oh_progress_guest", "");
     static Transform Player => GameObject.FindWithTag("Player")?.transform;
@@ -182,6 +246,29 @@ static class StoryQA
             if (OHPopup.IsOpen) OHPopup.Current.Close(false);
             if (mm.MapOpen) mps.Close();
             yield return 0.5f;
+        }
+
+        // ---- course boards next to the start ----
+        var boards = UnityEngine.Object.FindObjectsByType<Billboard>(FindObjectsSortMode.None);
+        var lobbyBoards = boards.Where(b => b.name.StartsWith("Billboard - ")).OrderBy(b => b.transform.position.x).ToList();
+        Check(lobbyBoards.Count == 5 && lobbyBoards[0].companyName.Contains("Computing"), "lobby has 4 course boards + Google, Computing first",
+              string.Join(", ", lobbyBoards.Select(b => b.companyName)));
+        Check(!boards.Any(b => b.companyName.Contains("AWS") || b.companyName.Contains("Azure") || b.companyName.Contains("Alibaba")), "no AWS / Azure / Alibaba boards left");
+        yield return Snap("map_start");
+        if (Player != null && lobbyBoards.Count > 1)
+        {
+            var was = Player.position;
+            Player.position = lobbyBoards[1].transform.position + Vector3.down * 3f; yield return 1.5f;
+            yield return Snap("map_boards");
+            Player.position = was; yield return 0.5f;
+        }
+        foreach (var b in lobbyBoards)
+        {
+            b.Open(); yield return 0.4f;
+            if (b == lobbyBoards[0] || b.companyName.Contains("Google")) yield return Snap("board_" + (b == lobbyBoards[0] ? "computing" : "google"));
+            Check(OHPopup.IsOpen, "board opens: " + b.companyName);
+            if (OHPopup.IsOpen) OHPopup.Current.Close(true);
+            yield return 0.4f;
         }
 
         // ---- meet Nimbus ----
@@ -246,12 +333,19 @@ static class StoryQA
             Check(d < 6f, name + ": quest list teleports to its room", area == null ? "no MapArea" : d.ToString("0.0") + " away");
 
             nav.OpenMinigame(name);
+            var lab = ScreenFader.Instance != null ? ScreenFader.Instance.label : null;
+            Check(lab != null && lab.text.Contains(QuestManager.Shown(name)) && (QuestManager.Shown(name) == name || !lab.text.Contains(name)),
+                  name + ": loading screen says '" + QuestManager.Shown(name) + "'", lab != null ? lab.text : "no label");
             for (int i = 0; i < 80 && SceneManager.GetActiveScene().name != q.sceneName; i++) yield return 0.25f;
             Check(SceneManager.GetActiveScene().name == q.sceneName, name + ": minigame scene '" + q.sceneName + "' loads");
             yield return 2f;
             AuditButtons(name);
+            AuditText(name);
 
-            QuestNavigator.FinishQuest(name);
+            // Algorithm Chef is really played: 4 students, 3 matches each, then the quiz (its Finish button ends the quest)
+            var chef = UnityEngine.Object.FindFirstObjectByType<AlgorithmChef>();
+            if (chef != null) yield return PlayChef(chef);
+            else QuestNavigator.FinishQuest(name);
             for (int i = 0; i < 80 && SceneManager.GetActiveScene().name != nav.mapSceneName; i++) yield return 0.25f;
             Check(SceneManager.GetActiveScene().name == nav.mapSceneName, name + ": returns to the map");
             yield return 2f;

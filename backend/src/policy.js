@@ -5,6 +5,8 @@ export class GameError extends Error {
 export const LIMITS = Object.freeze({
   maxActive: 20, minIntervalMs: 2000, leaseMs: 45000,
   testDaily: 100, testTotal: 500, eventDaily: 6000, eventTotal: 18000,
+  // Backup = OpenRouter on free models only (max_price 0 in providers.js), so it has its own allowance.
+  backupDaily: 900, backupTotal: 4000,
   maxPromptBytes: 12000, maxOutputTokens: 512, attemptReserveUsd: 0.01,
 });
 
@@ -36,7 +38,7 @@ export function validateTurn(input) {
 }
 
 // Pure state transitions shared by Firestore and the concurrent test store.
-export function admit(state, { device, request, now, quotaSlots = 1 }) {
+export function admit(state, { device, request, now, quotaSlots = 1, backup = false }) {
   const calendar = phaseAt(now);
   const { day } = calendar;
   const phase = device.startsWith('browser-') ? 'test' : calendar.phase;
@@ -53,18 +55,24 @@ export function admit(state, { device, request, now, quotaSlots = 1 }) {
   const last = state.devices[device] || 0;
   if (now - last < LIMITS.minIntervalMs) throw new GameError('slow_down');
   // Charge an allowance before the first network call, even if it fails or disconnects.
-  reserve(state, phase, day, quotaSlots);
+  // Google allowance used up: swap to the free backup key instead of refusing.
+  let backupOnly = false;
+  try { reserve(state, phase, day, quotaSlots); } catch (error) {
+    if (!backup || error.code !== 'usage_limit') throw error;
+    reserve(state, 'backup', day, quotaSlots);
+    backupOnly = true;
+  }
   state.devices[device] = now;
   state.leases = leases;
   state.leases[request.requestId] = { device, expires: now + LIMITS.leaseMs };
   state.requests[request.requestId] = { device, fingerprint: request.fingerprint };
-  return { phase, day };
+  return { phase, day, backupOnly };
 }
 
 export function reserve(state, phase, day, quotaSlots = 1) {
   const totalKey = `${phase}Total`, dailyKey = `${phase}:${day}`;
-  const totalLimit = (phase === 'test' ? LIMITS.testTotal : LIMITS.eventTotal) / quotaSlots;
-  const dailyLimit = (phase === 'test' ? LIMITS.testDaily : LIMITS.eventDaily) / quotaSlots;
+  const totalLimit = LIMITS[`${phase}Total`] / quotaSlots;
+  const dailyLimit = LIMITS[`${phase}Daily`] / quotaSlots;
   if ((state.counts[totalKey] || 0) >= totalLimit || (state.counts[dailyKey] || 0) >= dailyLimit)
     throw new GameError('usage_limit');
   state.counts[totalKey] = (state.counts[totalKey] || 0) + 1;

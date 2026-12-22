@@ -13,7 +13,6 @@ public class LLM_Minigame_UIController : MonoBehaviour
     [Header("top right slide buttons")]
     [SerializeField] private LLM_Minigame_SlideButton phoneSlideButton;
     [SerializeField] private LLM_Minigame_SlideButton chatSlideButton;
-    [SerializeField] private string chatButtonLetter = "R";
     [SerializeField] private Sprite phoneIcon;
     [SerializeField] private Sprite clipboardIcon;
     [SerializeField] private Sprite logIcon;

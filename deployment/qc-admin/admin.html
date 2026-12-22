@@ -67,10 +67,12 @@
     <div class="stat"><b id="sNewToday">-</b><span>signed up today</span></div>
     <div class="stat"><b id="sLoginToday">-</b><span>logged in today</span></div>
     <div class="stat"><b id="sFinished">-</b><span>finished (3 required quests)</span></div>
+    <div class="stat"><b id="sHarness">-</b><span>did the bonus Harness Game</span></div>
+    <div class="stat"><b id="sPhone">-</b><span>gave a phone number</span></div>
     <div class="stat"><b id="sNeverLogin">-</b><span>no login recorded</span></div>
   </div>
   <div class="bar">
-    <input id="q" type="search" placeholder="Search name or email">
+    <input id="q" type="search" placeholder="Search name, email or phone">
     <label style="margin:0;color:var(--muted);display:flex;gap:6px;align-items:center"><input id="todayOnly" type="checkbox" style="width:auto"> active today only</label>
     <span class="grow"></span>
     <button class="ghost" id="refresh">Refresh</button>
@@ -78,13 +80,14 @@
   </div>
   <table>
     <thead><tr>
-      <th data-k="name">Name</th><th data-k="email">Email</th><th data-k="createdAt">Signed up</th>
+      <th data-k="name">Name</th><th data-k="email">Email</th><th data-k="phone">Phone</th><th data-k="createdAt">Signed up</th>
       <th data-k="lastLogin" class="sorted">Last login</th><th data-k="loginCount">Logins</th>
-      <th data-k="doneCount">Quests</th><th data-k="updatedAt">Last progress</th>
+      <th data-k="doneCount">Quests</th><th data-k="bonus">Harness bonus</th><th data-k="updatedAt">Last progress</th>
     </tr></thead>
     <tbody id="rows"></tbody>
   </table>
   <p class="muted" id="count"></p>
+  <p class="muted" id="phoneNote"></p>
 </main>
 
 <script>
@@ -93,7 +96,7 @@
   const PROJECT = 'nyp-openhouse-game';
   const API_KEY = 'AIzaSyAjeENEC3EtL7lVlcvqyO6f67vXYq-CEfM';      // public web key (the same one the game uses)
   const MAIN_QUESTS = 3;                       // required quests (the Harness Game is a bonus)
-  const BONUS = ['Harness Game'];
+  const HARNESS = 'Harness Game';
   const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
   const $ = id => document.getElementById(id);
   let token = null, refreshToken = null, tokenExpires = 0, rows = [], sortKey = 'lastLogin', sortAsc = false, timer = null;
@@ -143,11 +146,25 @@
       for (const d of j.documents || []) {
         const f = d.fields || {};
         const done = val(f.done) || [];
-        out.push({ name: val(f.name) || '', email: val(f.email) || '', createdAt: val(f.createdAt), updatedAt: val(f.updatedAt),
-          lastLogin: val(f.lastLogin), loginCount: val(f.loginCount) || 0, done, doneCount: done.filter(d => !BONUS.includes(d)).length, bonus: done.some(d => BONUS.includes(d)) });
+        out.push({ id: d.name.split('/').pop(), name: val(f.name) || '', email: val(f.email) || '', createdAt: val(f.createdAt), updatedAt: val(f.updatedAt),
+          lastLogin: val(f.lastLogin), loginCount: val(f.loginCount) || 0, done, doneCount: done.filter(d => d !== HARNESS).length, bonus: done.includes(HARNESS) });
       }
       page = j.nextPageToken || '';
     } while (page);
+    // phone numbers live in their own admin-only records: contacts/<same id as the player>
+    const phones = {}; let phoneErr = '';
+    try {
+      page = '';
+      do {
+        const r = await fetch(`${FS}/contacts?pageSize=300${page ? '&pageToken=' + page : ''}`, { headers: { Authorization: 'Bearer ' + t } });
+        const j = await r.json();
+        if (!r.ok) { phoneErr = r.status === 403 ? 'Phone numbers: publish the new Firestore rules (contacts) to see them.' : (j.error?.message || ('HTTP ' + r.status)); break; }
+        for (const d of j.documents || []) phones[d.name.split('/').pop()] = val((d.fields || {}).phone) || '';
+        page = j.nextPageToken || '';
+      } while (page);
+    } catch (e) { phoneErr = 'Phone numbers: ' + e.message; }
+    for (const r of out) r.phone = phones[r.id] || '';
+    $('phoneNote').textContent = phoneErr;
     rows = out;
     $('updated').textContent = 'updated ' + new Date().toLocaleTimeString();
     render();
@@ -162,9 +179,11 @@
     $('sNewToday').textContent = rows.filter(r => isToday(r.createdAt)).length;
     $('sLoginToday').textContent = rows.filter(r => isToday(r.lastLogin)).length;
     $('sFinished').textContent = rows.filter(r => r.doneCount >= MAIN_QUESTS).length;
+    $('sHarness').textContent = rows.filter(r => r.bonus).length;
+    $('sPhone').textContent = rows.filter(r => r.phone).length;
     $('sNeverLogin').textContent = rows.filter(r => !r.lastLogin).length;
     const q = $('q').value.trim().toLowerCase(), today = $('todayOnly').checked;
-    let list = rows.filter(r => (!q || r.name.toLowerCase().includes(q) || r.email.includes(q))
+    let list = rows.filter(r => (!q || r.name.toLowerCase().includes(q) || r.email.includes(q) || r.phone.includes(q.replace(/\s/g, '')))
       && (!today || isToday(r.lastLogin) || isToday(r.createdAt) || isToday(r.updatedAt)));
     list.sort((a, b) => {
       let x = a[sortKey], y = b[sortKey];
@@ -173,19 +192,22 @@
       return (x < y ? -1 : x > y ? 1 : 0) * (sortAsc ? 1 : -1);
     });
     $('rows').innerHTML = list.map(r => `<tr>
-      <td>${esc(r.name)}</td><td>${esc(r.email)}</td><td class="num">${fmt(r.createdAt)}</td>
+      <td>${esc(r.name)}</td><td>${esc(r.email)}</td><td class="num">${r.phone ? esc(r.phone) : '<span class="never">-</span>'}</td><td class="num">${fmt(r.createdAt)}</td>
       <td class="num">${r.lastLogin ? fmt(r.lastLogin) : '<span class="never">none</span>'}</td>
       <td class="num">${r.loginCount}</td>
-      <td><span class="${r.doneCount >= MAIN_QUESTS ? 'done4' : ''}">${r.doneCount}/${MAIN_QUESTS}</span>${r.bonus ? ' <span class="pill" style="background:#5b4a17">+ bonus</span>' : ''} ${r.done.map(d => `<span class="pill">${esc(d)}</span>`).join('')}</td>
+      <td><span class="${r.doneCount >= MAIN_QUESTS ? 'done4' : ''}">${r.doneCount}/${MAIN_QUESTS}</span> ${r.done.filter(d => d !== HARNESS).map(d => `<span class="pill">${esc(d)}</span>`).join('')}</td>
+      <td>${r.bonus ? '<span class="done4">Done</span>' : '<span class="never">-</span>'}</td>
       <td class="num">${fmt(r.updatedAt)}</td></tr>`).join('');
     $('count').textContent = `Showing ${list.length} of ${rows.length} accounts.`;
     document.querySelectorAll('th').forEach(th => { th.classList.toggle('sorted', th.dataset.k === sortKey); th.classList.toggle('asc', th.dataset.k === sortKey && sortAsc); });
   }
 
   function csv() {
-    const head = ['name', 'email', 'signed_up', 'last_login', 'logins', 'quests_done', 'quests', 'last_progress'];
-    const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
-    const lines = [head.join(',')].concat(rows.map(r => [r.name, r.email, r.createdAt, r.lastLogin, r.loginCount, r.doneCount, r.done.join('; '), r.updatedAt].map(q).join(',')));
+    const head = ['name', 'email', 'phone', 'signed_up', 'last_login', 'logins', 'quests_done', 'harness_bonus', 'quests', 'last_progress'];
+    // a name like =HYPERLINK(...) would run as a formula in Excel: a leading ' keeps it as text (phone numbers are safe)
+    const safe = s => /^[=+\-@\t\r]/.test(s) && !/^\+?\d+$/.test(s) ? "'" + s : s;
+    const q = s => '"' + safe(String(s ?? '')).replace(/"/g, '""') + '"';
+    const lines = [head.join(',')].concat(rows.map(r => [r.name, r.email, r.phone, r.createdAt, r.lastLogin, r.loginCount, r.doneCount, r.bonus ? 'yes' : 'no', r.done.join('; '), r.updatedAt].map(q).join(',')));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = 'nyp-openhouse-accounts-' + new Date().toISOString().slice(0, 10) + '.csv';

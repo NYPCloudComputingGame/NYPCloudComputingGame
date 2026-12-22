@@ -13,7 +13,6 @@ public class GuidedTutorial : MonoBehaviour
     public float moveDistanceToPass = 3f;
 
     public static bool Running { get; private set; }
-    static bool doneThisSession;
 
     enum Step { None, Move, Talk, Map, Quest, Done }
     Step step = Step.None;
@@ -65,7 +64,6 @@ public class GuidedTutorial : MonoBehaviour
     // pause menu "New visitor": stop a tutorial that's halfway, so the next visitor gets it from the start
     public static void ResetForNewVisitor()
     {
-        doneThisSession = false;
         if (instance != null && Running)
         {
             instance.StopAllCoroutines();
@@ -77,7 +75,6 @@ public class GuidedTutorial : MonoBehaviour
     void Begin()
     {
         // old standalone tutorial is disabled in favor of the ordered opening story
-        doneThisSession = true;
         Running = false;
         return;
     }

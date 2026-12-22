@@ -59,7 +59,7 @@ export function createApp({ config, store, providers, now = Date.now, log = cons
         throw new GameError('context_too_large', 400);
       if (!config.paidAiEnabled) throw new GameError('credit_verification_required', 503);
       const fingerprint = createHash('sha256').update(JSON.stringify(turn)).digest('hex');
-      const admission = await store.begin(device, { ...turn, fingerprint }, now());
+      const admission = await store.begin(device, { ...turn, fingerprint }, now(), { backup: Boolean(config.openRouterKey) });
       admissionContext = { phase: admission.phase, device };
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8',
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -67,11 +67,11 @@ export function createApp({ config, store, providers, now = Date.now, log = cons
       if (admission.cached) { emit(admission.cached); return; }
       admitted = true;
       const deadline = AbortSignal.timeout(32000);
-      for (const provider of ['vertex', 'openrouter']) {
+      for (const provider of admission.backupOnly ? ['openrouter'] : ['vertex', 'openrouter']) {
         if (abort.signal.aborted || deadline.aborted) throw new GameError('cancelled', 499);
-        if (provider === 'openrouter') {
+        if (provider === 'openrouter' && !admission.backupOnly) {
           if (!config.openRouterKey) break;
-          // A backup is another provider attempt and consumes another reserved slot.
+          // A backup is another provider attempt and consumes a slot of the backup allowance.
           await store.fallback(admission.phase, admission.day, requestId, now(), device);
           emit({ type: 'reset' });
         }

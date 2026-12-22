@@ -5,19 +5,23 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // ALGORITHM CHEF - Course & Elective Matcher (replaces the Wire Game).
-// The Traffic Storm scrambled the Open House course-matching algorithm, so the player becomes the algorithm:
-// a student profile sits on the left, module / career cards ride down the conveyor, and the player presses
-// RECOMMEND for cards that fit the student's diploma and REJECT for everything else (other diplomas + non-IT decoys).
-// 6 matches fixes it, then a quick check question, then QuestNavigator.FinishQuest.
-// Everything is built in code (like the Wire Game) with Wei Li's pixel UI sprites from Resources/PixelSkin
-// and this game's own pixel icons in Resources/AlgorithmChef.
-// Card data comes from "Algorithm Chef: Course & Elective Matcher - Game Data" + the 42-card expansion pack.
+// The Traffic Storm scrambled the Open House course-matching algorithm, so the player becomes the algorithm.
+//   LEFT    the student's 3 skills = 3 slots to fill. This is the goal, so players have to read them.
+//   MIDDLE  a conveyor: random module / career cards ride DOWN. Every card shows its skill (icon + name).
+//           While a card is in the amber SELECT ZONE, press RECOMMEND (its skill is one of the 3) or REJECT (it isn't).
+//   RIGHT   the student, who says what just happened.
+// Fill the 3 slots and the next student steps up: 4 students, one per NYP IT diploma, in a random order.
+// After the 4th there is a quick check question, then QuestNavigator.FinishQuest.
+// Playtest lesson: visitors accepted every IT card. So cards from OTHER diplomas are the main wrong card,
+// the tutorial makes everybody reject one, and the student explains "it's IT, but not one of my 3 skills".
+// Everything is built in code with Wei Li's pixel UI sprites from Resources/PixelSkin and Resources/AlgorithmChef.
 public class AlgorithmChef : MonoBehaviour
 {
     [Tooltip("Quest id in QuestManager (kept as \"Wire Game\" so saves, map and story keep working; players see \"Algorithm Chef\")")]
     public string questName = "Wire Game";
-    public int goal = 6;
-    public float timeLimit = 90f;
+    public float secondsPerStudent = 60f;
+    [Tooltip("Conveyor speed for the first student, and how much faster each next student is (pixels per second)")]
+    public float beltSpeed = 82f, beltSpeedStep = 8f;
     public int lives = 3;
 
     [Header("Audio")]
@@ -26,33 +30,25 @@ public class AlgorithmChef : MonoBehaviour
     [Range(0, 1)] public float correctVolume = 0.35f, wrongVolume = 0.35f, completeVolume = 0.5f;
 
     // ------------------------------------------------------------------ data
-    class Course
-    {
-        public string full, shortTitle, track, cardWord, portrait;
-        public string[] likes, tags;
-    }
-
+    class Course { public string full, shortTitle, portrait; public string[] skills, icons; }
     class Card
     {
-        public string head, name, tag, icon;
-        public int course;            // index into Courses, -1 = not an IT course at all
+        public string name;
+        public int course, skill;     // which diploma and which of its 3 skills; course -1 = not IT at all
         public bool career;
+        public string icon;           // only for non-IT cards (IT cards show their skill's icon)
     }
 
     static readonly Course[] Courses =
     {
-        new Course { full = "DIPLOMA IN CYBERSECURITY & DIGITAL FORENSICS (C54)", shortTitle = "Diploma in Cybersecurity", track = "CYBERSECURITY",
-            cardWord = "CYBERSEC", portrait = "DialoguePortraits/ray_0",
-            likes = new[] { "ETHICAL HACKING", "NETWORK SECURITY", "DIGITAL FORENSICS" }, tags = new[] { "SECURITY", "CYBERSEC", "FORENSICS" } },
-        new Course { full = "DIPLOMA IN APPLIED AI & ANALYTICS (C43)", shortTitle = "Diploma in Applied AI", track = "AI & DATA",
-            cardWord = "AI", portrait = "DialoguePortraits/wire_game_girl_0",
-            likes = new[] { "ARTIFICIAL INTELLIGENCE", "DATA ANALYTICS", "MACHINE LEARNING" }, tags = new[] { "AI", "DATA" } },
-        new Course { full = "DIPLOMA IN COMPUTING (C85)", shortTitle = "Diploma in Computing", track = "CLOUD & APPS",
-            cardWord = "COMPUTING", portrait = "DialoguePortraits/ray_0",
-            likes = new[] { "CLOUD COMPUTING", "FULL STACK DEV", "UX & AGILE DESIGN" }, tags = new[] { "CLOUD", "APPS" } },
-        new Course { full = "DIPLOMA IN BUSINESS & FINANCIAL TECHNOLOGY (C35)", shortTitle = "Diploma in FinTech", track = "FINTECH",
-            cardWord = "FINTECH", portrait = "DialoguePortraits/wire_game_girl_0",
-            likes = new[] { "BLOCKCHAIN", "DIGITAL BANKING", "FINANCIAL ANALYTICS" }, tags = new[] { "FINTECH", "BANKING", "BUSINESS" } },
+        new Course { full = "Diploma in Cybersecurity & Digital Forensics (C54)", shortTitle = "Cybersecurity", portrait = "DialoguePortraits/ray_0",
+            skills = new[] { "ETHICAL HACKING", "NETWORK SECURITY", "DIGITAL FORENSICS" }, icons = new[] { "shield", "lock", "search" } },
+        new Course { full = "Diploma in Applied AI & Analytics (C43)", shortTitle = "Applied AI", portrait = "DialoguePortraits/wire_game_girl_0",
+            skills = new[] { "ARTIFICIAL INTELLIGENCE", "DATA ANALYTICS", "MACHINE LEARNING" }, icons = new[] { "chip", "chart", "net" } },
+        new Course { full = "Diploma in Computing (C85)", shortTitle = "Computing", portrait = "DialoguePortraits/ray_0",
+            skills = new[] { "CLOUD COMPUTING", "FULL STACK DEV", "UX & AGILE DESIGN" }, icons = new[] { "cloud", "code", "phone" } },
+        new Course { full = "Diploma in Business & Financial Technology (C35)", shortTitle = "FinTech", portrait = "DialoguePortraits/wire_game_girl_0",
+            skills = new[] { "BLOCKCHAIN", "DIGITAL BANKING", "FINANCE & BUSINESS" }, icons = new[] { "chain", "bank", "case" } },
     };
 
     static List<Card> deckData;
@@ -60,81 +56,48 @@ public class AlgorithmChef : MonoBehaviour
     {
         if (deckData != null) return deckData;
         var d = new List<Card>();
-        void M(int course, string name, string tag, string icon) =>
-            d.Add(new Card { course = course, name = name, tag = tag + " TRACK", icon = icon, head = Courses[course].cardWord + " MODULE:" });
-        void J(int course, string name, string tag, string icon) =>
-            d.Add(new Card { course = course, name = name, tag = tag + " CAREER", icon = icon, head = "CAREER PATH:", career = true });
-        void X(string name, string icon, bool career) =>
-            d.Add(new Card { course = -1, name = name, tag = career ? "NON-IT CAREER" : "NOT AN IT MODULE", icon = icon, head = career ? "CAREER PATH:" : "MODULE:", career = career });
+        void M(int course, int skill, params string[] names) { foreach (var n in names) d.Add(new Card { course = course, skill = skill, name = n }); }
+        void J(int course, int skill, params string[] names) { foreach (var n in names) d.Add(new Card { course = course, skill = skill, name = n, career = true }); }
+        void X(string name, string icon, bool career) => d.Add(new Card { course = -1, skill = -1, name = name, icon = icon, career = career });
 
         // Cybersecurity & Digital Forensics (C54)
-        M(0, "Ethical Hacking", "CYBERSEC", "shield");
-        M(0, "Network Security & Firewalls", "SECURITY", "lock");
-        M(0, "Cryptography & Encryption", "CYBERSEC", "lock");
-        M(0, "Cloud Security Operations", "SECURITY", "shield");
-        M(0, "Secure Software Development", "CYBERSEC", "code");
-        M(0, "Digital Evidence Recovery", "FORENSICS", "search");
-        M(0, "Malware Analysis", "CYBERSEC", "search");
-        J(0, "Forensics Investigator", "FORENSICS", "search");
-        J(0, "Security Engineer", "SECURITY", "shield");
-        J(0, "Penetration Tester", "CYBERSEC", "lock");
-        J(0, "Incident Response Specialist", "FORENSICS", "search");
-
+        M(0, 0, "Ethical Hacking", "Secure Software Development");
+        J(0, 0, "Penetration Tester");
+        M(0, 1, "Network Security & Firewalls", "Cryptography & Encryption", "Cloud Security Operations");
+        J(0, 1, "Security Engineer");
+        M(0, 2, "Digital Evidence Recovery", "Malware Analysis");
+        J(0, 2, "Forensics Investigator", "Incident Response Specialist");
         // Applied AI & Analytics (C43)
-        M(1, "Machine Learning", "AI", "chip");
-        M(1, "Generative AI & Prompting", "AI", "chip");
-        M(1, "Deep Learning & Neural Nets", "AI", "chip");
-        M(1, "Computer Vision", "AI", "search");
-        M(1, "Data Visualisation & Dashboards", "DATA", "chart");
-        M(1, "Big Data Analytics", "DATA", "chart");
-        M(1, "Python for Data Science", "DATA", "code");
-        J(1, "Data Scientist", "DATA", "chart");
-        J(1, "Data Analyst", "DATA", "chart");
-        J(1, "AI Solutions Architect", "AI", "chip");
-        J(1, "Business Intelligence Analyst", "DATA", "chart");
-
+        M(1, 0, "Generative AI & Prompting", "Computer Vision");
+        J(1, 0, "AI Solutions Architect");
+        M(1, 1, "Data Visualisation & Dashboards", "Big Data Analytics", "Python for Data Science");
+        J(1, 1, "Data Analyst", "Business Intelligence Analyst");
+        M(1, 2, "Machine Learning", "Deep Learning & Neural Nets");
+        J(1, 2, "Data Scientist");
         // Computing (C85)
-        M(2, "Cloud Architecture", "CLOUD", "cloud");
-        M(2, "Cloud Infrastructure & Networks", "CLOUD", "cloud");
-        M(2, "Database Management Systems", "CLOUD", "cloud");
-        M(2, "Agile Software Development", "APPS", "code");
-        M(2, "Web Application Development", "APPS", "code");
-        M(2, "Internet of Things (IoT)", "APPS", "phone");
-        J(2, "Full Stack Developer", "APPS", "code");
-        J(2, "Cloud Developer", "CLOUD", "cloud");
-        J(2, "UI/UX Designer", "APPS", "phone");
-        J(2, "Mobile App Developer", "APPS", "phone");
-
+        M(2, 0, "Cloud Architecture", "Cloud Infrastructure & Networks", "Database Management Systems");
+        J(2, 0, "Cloud Developer");
+        M(2, 1, "Web Application Development", "Internet of Things (IoT)");
+        J(2, 1, "Full Stack Developer", "Mobile App Developer");
+        M(2, 2, "Agile Software Development");
+        J(2, 2, "UI/UX Designer");
         // Business & Financial Technology (C35)
-        M(3, "Blockchain Technology", "FINTECH", "chain");
-        M(3, "Smart Contracts & Web3", "FINTECH", "chain");
-        M(3, "Digital Payments & E-Wallets", "BANKING", "coin");
-        M(3, "Financial Analytics", "BANKING", "chart");
-        M(3, "Digital Banking Systems", "BANKING", "bank");
-        M(3, "Tech Innovation for Business", "BUSINESS", "case");
-        J(3, "FinTech Specialist", "FINTECH", "coin");
-        J(3, "FinTech Application Developer", "FINTECH", "phone");
-        J(3, "Digital Product Manager", "BUSINESS", "case");
-        J(3, "IT Business Consultant", "BUSINESS", "case");
-
-        // decoys: not IT at all
-        X("Barista Latte Art", "cup", false);
-        X("Bubble Tea Mixology", "cup", false);
-        X("Pastry Baking Basics", "cup", false);
-        X("Intro to Dental Care", "what", false);
-        X("Origami Folding 101", "what", false);
-        X("Scuba Diving Basics", "wave", false);
-        X("Horseback Riding", "what", false);
-        X("Pottery & Ceramics", "what", false);
-        X("Ballroom Dancing", "star", false);
-        X("Astronaut", "star", true);
-        X("Florist", "flower", true);
-        X("Lifeguard", "wave", true);
-        X("Magician", "star", true);
-        X("Zookeeper", "what", true);
+        M(3, 0, "Blockchain Technology", "Smart Contracts & Web3");
+        M(3, 1, "Digital Payments & E-Wallets", "Digital Banking Systems");
+        J(3, 1, "FinTech Specialist", "FinTech Application Developer");
+        M(3, 2, "Financial Analytics", "Tech Innovation for Business");
+        J(3, 2, "Digital Product Manager", "IT Business Consultant");
+        // not IT at all
+        X("Barista Latte Art", "cup", false); X("Bubble Tea Mixology", "cup", false); X("Pastry Baking Basics", "cup", false);
+        X("Intro to Dental Care", "what", false); X("Origami Folding 101", "what", false); X("Scuba Diving Basics", "wave", false);
+        X("Horseback Riding", "what", false); X("Pottery & Ceramics", "what", false); X("Ballroom Dancing", "star", false);
+        X("Astronaut", "star", true); X("Florist", "flower", true); X("Lifeguard", "wave", true); X("Magician", "star", true); X("Zookeeper", "what", true);
         deckData = d;
         return d;
     }
+
+    static string SkillOf(Card c) => c.course < 0 ? "NOT AN IT SKILL" : Courses[c.course].skills[c.skill];
+    static string IconOf(Card c) => c.course < 0 ? c.icon : Courses[c.course].icons[c.skill];
 
     static readonly OHContent.Question[] Questions =
     {
@@ -147,7 +110,7 @@ public class AlgorithmChef : MonoBehaviour
             "Millions of people get suggestions at the same time - that needs a LOT of computers.",
             "Cloud servers crunch millions of profiles at once, so everyone gets suggestions in a split second."),
         new OHContent.Question("Why did you REJECT cards like Bubble Tea Mixology?",
-            new[] { "Bubble tea is bad for you", "The card was too long", "It didn't match the student's interests, so it was filtered out" }, 2,
+            new[] { "Bubble tea is bad for you", "The card was too long", "It didn't match the student's skills, so it was filtered out" }, 2,
             "What were you matching each card against?",
             "Algorithms filter out items that don't fit your profile, so you only see useful suggestions."),
         new OHContent.Question("What information does a recommendation algorithm need first?",
@@ -156,8 +119,8 @@ public class AlgorithmChef : MonoBehaviour
             "No profile, no match - the algorithm compares items against what the person likes."),
         new OHContent.Question("A student loves cloud computing. Which suggestion fits best?",
             new[] { "Horseback Riding", "Cloud Infrastructure & Networks", "Pottery & Ceramics" }, 1,
-            "Which one is tagged CLOUD?",
-            "Cloud Infrastructure & Networks matches the CLOUD track - a perfect recommendation."),
+            "Which one has cloud in it?",
+            "Cloud Infrastructure & Networks matches the cloud skill - a perfect recommendation."),
     };
     static int lastQuestion = -1;
 
@@ -166,126 +129,311 @@ public class AlgorithmChef : MonoBehaviour
         Emerald = Hex("#3DDC97"), DeepBlue = Hex("#232A4D"), Slate = Hex("#2C3560"), Muted = Hex("#AEB8DA"), Red = Hex("#E8505B"),
         CardInk = Hex("#1B2440"), CardMuted = Hex("#5A6488");
     static readonly Vector2 C = new Vector2(0.5f, 0.5f);
-    const float CardW = 580, CardH = 190, SlotNext = 255, SlotNow = 0, SlotPrev = -265, SlotOut = -560, SlotIn = 560;
+    const int Slots = 3;
+    const float CardW = 580, CardH = 190, CardGap = 245,  // distance between two cards
+        ZoneHalf = 115,                                   // a card can be picked while its middle is this close to the zone's middle
+        BeltY = 72, BeltH = 676,                          // where the belt sits; the select zone is its middle
+        SpawnY = 440, ExitY = -440;                       // just outside the belt
 
     Sprite modal, modalWin, modalDanger, btnAmber, btnRed, btnGreen, btnSlate, cardSprite, glowSprite, tagSprite, heartOn, heartOff, clockIcon, checkIcon;
     TMP_FontAsset headFont, bodyFont;
     readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
 
     // ------------------------------------------------------------------ state
+    class SkillSlot { public RectTransform rt; public Image back, icon, tick; public TextMeshProUGUI label; public bool filled; }
+    class View { public RectTransform rt; public CanvasGroup cg; public Image glow; public Card card; }
+
     Canvas canvas;
-    RectTransform canvasRT, root, belt, stackGrid, rejectBtn, recommendBtn, footer, explainCard;
+    RectTransform canvasRT, root, belt, rejectBtn, recommendBtn;
     RawImage beltStripes;
-    TextMeshProUGUI timeText, matchedText, scoreText, collectedText, explainText, explainTitle;
-    readonly List<Image> hearts = new List<Image>();
-    readonly List<Image> stackSlots = new List<Image>();
-    readonly List<TextMeshProUGUI> tagLabels = new List<TextMeshProUGUI>();
-    Image portrait;
-    TextMeshProUGUI courseText, trackText;
-    readonly List<TextMeshProUGUI> likeTexts = new List<TextMeshProUGUI>();
+    TextMeshProUGUI timeText, sayTitle, sayText, courseText;
+    Image portrait, skillsFrame;
+    Button rejectButton, recommendButton;
     GameObject overlay;
-    MinigameHint hint;
+    readonly List<Image> hearts = new List<Image>();
+    readonly SkillSlot[] slots = new SkillSlot[Slots];
+    readonly List<Image> studentPips = new List<Image>();
+    readonly List<TextMeshProUGUI> studentPipTexts = new List<TextMeshProUGUI>();
 
-    class View { public RectTransform rt; public CanvasGroup cg; public Image glow; public RectTransform tagChip; public Card card; }
-    View prev, now, next;
+    readonly List<View> cards = new List<View>();        // on the belt, not decided yet, lowest first
+    View inZone;                                         // the card the buttons act on (null = none in the zone)
     readonly List<string> recent = new List<string>();
-
-    int courseIdx;
-    int matched, score, livesLeft, wrongStreak, cardsSeen, sinceMatch;
-    float timeLeft, beltScroll;
-    bool playing, busy, quizOpen;
+    readonly List<int> order = new List<int>();          // the 4 diplomas in this run's order
+    int student, roundId, courseIdx, livesLeft, cardsSeen, sinceMatch;
+    float timeLeft, slowLeft;
+    bool playing, quizOpen;
 
     Course Me => Courses[courseIdx];
+    int Filled { get { int n = 0; foreach (var k in slots) if (k.filled) n++; return n; } }
+    bool Fits(Card c) => c.course == courseIdx;
 
     // ================================================================ start
     void Start()
     {
         LoadArt();
         BuildUI();
-        hint = MinigameHint.Create(canvasRT, new Vector2(1, 1), new Vector2(-150, -150),
-            () => playing && !busy && !quizOpen && now != null, ShowHint, 14f)
-            .Dock(explainCard, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -14), new Vector2(176, 52));
-        NewRound(Random.Range(0, Courses.Length));
-        Overlay("HOW TO PLAY",
-            "The Traffic Storm scrambled our <color=#F5C04A>course-matching algorithm</color> - it's telling cyber students to take Bubble Tea Mixology!\n\n" +
-            "<color=#F5C04A>You are the algorithm now.</color> Read the student's profile on the left, then for every card on the conveyor:\n" +
-            "<color=#3DDC97>RECOMMEND</color> it if it fits their diploma,   <color=#E8505B>REJECT</color> it if it doesn't.\n\n" +
-            "Get <color=#F5C04A>" + goal + " matches</color> before the timer runs out. 3 wrong picks and the network crashes!" +
-            (IsMobile() ? "" : "\n<size=80%>Keyboard: <color=#F5C04A>LEFT</color> = Reject,  <color=#F5C04A>RIGHT</color> = Recommend</size>"),
-            "Start", modal, () => { playing = true; if (hint != null) hint.Progress(); });
+        for (int i = 0; i < Courses.Length; i++) order.Insert(Random.Range(0, order.Count + 1), i);
+        NewRound(0);
+        StartCoroutine(tutorial = Tutorial());
     }
 
-    void NewRound(int course)
+    // the next student steps up
+    void NewRound(int index)
     {
-        courseIdx = course;
-        matched = 0; score = 0; livesLeft = lives; wrongStreak = 0; cardsSeen = 0; sinceMatch = 0;
-        timeLeft = timeLimit;
+        student = index; roundId++;
+        courseIdx = order[student];
+        livesLeft = lives; cardsSeen = 0; sinceMatch = 0; slowLeft = 0f;
+        timeLeft = secondsPerStudent;
         recent.Clear();
-        foreach (var v in new[] { prev, now, next }) if (v != null && v.rt != null) Destroy(v.rt.gameObject);
-        prev = now = next = null;
-        for (int i = 0; i < stackSlots.Count; i++) { stackSlots[i].sprite = null; stackSlots[i].color = new Color(1, 1, 1, 0); }
-
-        var c = Me;
-        courseText.text = c.full;
-        trackText.text = "INTEREST TRACK: <color=#F5C04A>" + c.track + "</color>";
-        for (int i = 0; i < likeTexts.Count; i++) likeTexts[i].text = i < c.likes.Length ? c.likes[i] : "";
-        for (int i = 0; i < tagLabels.Count; i++)
-        {
-            tagLabels[i].transform.parent.gameObject.SetActive(i < c.tags.Length);
-            if (i < c.tags.Length) tagLabels[i].text = c.tags[i];
-        }
-        var p = Resources.Load<Sprite>(c.portrait);
+        foreach (var v in cards) if (v.rt != null) Destroy(v.rt.gameObject);
+        cards.Clear(); inZone = null;
+        for (int i = 0; i < Slots; i++) { slots[i].filled = false; slots[i].label.text = Me.skills[i]; slots[i].icon.sprite = Icon(Me.icons[i]); PaintSlot(i); }
+        PaintPips(student);
+        courseText.text = Me.full;
+        var p = Resources.Load<Sprite>(Me.portrait);
         portrait.sprite = p; portrait.color = p != null ? Color.white : new Color(1, 1, 1, 0);
 
-        now = Spawn(SlotNow); SetActive(now, true);
-        next = Spawn(SlotNext);
-        Explain("THE STUDENT", "Match modules & careers to the <color=#F5C04A>" + c.shortTitle + "</color> student. Look for cards tagged " + TagList() + ".");
+        cards.Add(Spawn(230f));                    // already on the belt, so nobody waits for the first card
+        cards.Add(Spawn(230f + CardGap));
+        Say("HI!", "Help me find <color=#F5C04A>one card for each</color> of my 3 skills.");
         RefreshStats();
+        ShowButtonsReady();
     }
 
-    string TagList()
+    void PaintSlot(int i)
     {
-        var parts = new List<string>();
-        foreach (var t in Me.tags) parts.Add("<color=#F5C04A>" + t + "</color>");
-        return string.Join(", ", parts);
+        var k = slots[i];
+        k.back.sprite = k.filled ? btnGreen : btnSlate;
+        k.label.color = k.filled ? Ink : Cream;
+        k.tick.gameObject.SetActive(k.filled);
     }
 
-    // next card off the conveyor: about half match the student, the rest are other diplomas or non-IT decoys
+    void PaintPips(int current)
+    {
+        for (int i = 0; i < studentPips.Count; i++)
+        {
+            studentPips[i].sprite = i < current ? (lost.Contains(i) ? btnRed : btnGreen) : i == current ? btnAmber : btnSlate;
+            studentPipTexts[i].color = i <= current ? Ink : Muted;
+        }
+    }
+
+    // next card for the conveyor: a skill that is still empty, an IT card from another diploma, or (rarely) not IT at all
     Card Draw()
     {
-        var all = AllCards();
         cardsSeen++;
-        int want;                                   // 0 match, 1 other diploma, 2 decoy
-        if (cardsSeen == 1) want = 0;               // gentle start: first card matches, second is an obvious decoy
-        else if (cardsSeen == 2) want = 2;
-        else if (sinceMatch >= 2) want = 0;        // never more than 2 non-matches in a row
-        else { float r = Random.value; want = r < 0.5f ? 0 : r < 0.75f ? 1 : 2; }
-        sinceMatch = want == 0 ? 0 : sinceMatch + 1;
-        var pool = all.FindAll(k => (want == 0 ? k.course == courseIdx : want == 1 ? (k.course >= 0 && k.course != courseIdx) : k.course < 0) && !recent.Contains(k.name));
-        if (pool.Count == 0) pool = all.FindAll(k => !recent.Contains(k.name));
+        var open = new List<int>();                 // empty slots with no card on the belt for them yet
+        for (int i = 0; i < Slots; i++) if (!slots[i].filled && !cards.Exists(v => Fits(v.card) && v.card.skill == i)) open.Add(i);
+        bool match = open.Count > 0 && (cardsSeen == 1 || (cardsSeen != 2 && (sinceMatch >= 2 || Random.value < 0.45f)));
+        sinceMatch = match ? 0 : sinceMatch + 1;
+        bool otherIT = cardsSeen == 2 || Random.value < 0.75f;
+        int skill = match ? open[Random.Range(0, open.Count)] : -1;
+        System.Predicate<Card> want = k => match ? Fits(k) && k.skill == skill : otherIT ? k.course >= 0 && !Fits(k) : k.course < 0;
+        var pool = AllCards().FindAll(k => want(k) && !recent.Contains(k.name));
+        if (pool.Count == 0) pool = AllCards().FindAll(want);
         var card = pool[Random.Range(0, pool.Count)];
         recent.Add(card.name);
-        if (recent.Count > 14) recent.RemoveAt(0);
+        if (recent.Count > 8) recent.RemoveAt(0);
         return card;
+    }
+
+    // ================================================================ tutorial
+    // Step by step with a spotlight: everything is dark except the thing to look at. Two real cards are practised
+    // before the clock starts: one that fits, then the trap (an IT card that is NOT one of the 3 skills, see Draw).
+    // Only the right button works, so nobody can fail it. SKIP jumps straight to the game.
+    IEnumerator tutorial;
+    RectTransform tipBox, arrow;
+    readonly List<GameObject> spot = new List<GameObject>();
+    Vector2 arrowAt, arrowDir;
+    int practiceWant = -1;                              // the button to press now: 1 recommend, 0 reject, -1 neither
+    bool nextTapped;
+
+    IEnumerator Tutorial()
+    {
+        // 1: the 3 skills
+        Spotlight(new Rect(-938, -242, 556, 660));
+        Tip(1, "THE 3 SKILLS", "This student only wants <color=#F5C04A>THESE 3 SKILLS</color>.\n\nFind one card for each!", true);
+        Point(-350, 90, -1, 0);
+        for (int i = 0; !nextTapped; i = (i + 1) % Slots) yield return MinigameHint.Pulse(slots[i].rt, 1);
+
+        // 2: the middle
+        EndTip();
+        yield return BringCard();
+        Spotlight(new Rect(-342, BeltY - 150, 684, 280));
+        Tip(2, "THE MIDDLE", "Cards ride down the belt.\n\nIn the <color=#F5C04A>SELECT ZONE</color>, read the card's <color=#F5C04A>skill</color>.", true);
+        Point(400, BeltY, -1, 0);
+        while (!nextTapped) yield return null;
+
+        // 3: decide - this one fits
+        EndTip();
+        yield return PracticeCard(1, "IS IT ONE OF THE 3?", "<color=#F5C04A>" + SkillOf(inZone.card) + "</color>\n\nYes! It's on the list.\nPress <color=#3DDC97>RECOMMEND</color>");
+        // ... and the trap
+        yield return BringCard();
+        yield return PracticeCard(0, "WATCH OUT!", "<color=#F5C04A>" + SkillOf(inZone.card) + "</color>\n\nIt's an IT card, but <color=#E8505B>NOT one of the 3 skills</color>.\nPress <color=#E8505B>REJECT</color>");
+
+        tutorial = null;
+        Overlay("YOUR TURN!",
+            "Fill all <color=#F5C04A>3 skills</color> for each of the <color=#F5C04A>" + Courses.Length + " students</color>.\n\n" +
+            "<color=#E8505B>Being an IT card is not enough.</color>\nIt must be one of the 3 skills!",
+            "Start!", modal, StartPlaying);
+    }
+
+    IEnumerator PracticeCard(int want, string title, string body)
+    {
+        Spotlight(new Rect(-938, -242, 556, 660), new Rect(-342, BeltY - 150, 684, 280), want == 1 ? new Rect(6, -446, 440, 156) : new Rect(-446, -446, 440, 156));
+        Tip(3, title, body, false);
+        Point(want == 1 ? 226 : -226, -226, 0, -1);
+        practiceWant = want;
+        ShowButtonsReady();
+        while (practiceWant >= 0) yield return null;
+        yield return new WaitForSeconds(1.2f);
+    }
+
+    void StartPlaying()
+    {
+        if (tutorial != null) StopCoroutine(tutorial);
+        tutorial = null; practiceWant = -1;
+        EndTip();
+        lost.Clear();
+        NewRound(0);
+        playing = true;
+    }
+
+    // run the belt until a card sits in the middle of the zone, then hold it there
+    IEnumerator BringCard()
+    {
+        while (inZone == null || inZone.rt.anchoredPosition.y > 4f) { MoveBelt(Time.deltaTime * 2.4f); yield return null; }
+    }
+
+    void PracticePick(bool recommend)
+    {
+        if (practiceWant < 0 || inZone == null || (recommend ? 1 : 0) != practiceWant) return;
+        practiceWant = -1;
+        EndTip();
+        Take(recommend, true);
+    }
+
+    // darkens the whole screen except the given boxes (in the 1920x1080 layout, x/y = bottom left corner)
+    void Spotlight(params Rect[] holes)
+    {
+        EndTip();
+        var xs = new List<float> { -4000, 4000 };
+        var ys = new List<float> { -4000, 4000 };
+        foreach (var h in holes) { xs.Add(h.xMin); xs.Add(h.xMax); ys.Add(h.yMin); ys.Add(h.yMax); }
+        xs.Sort(); ys.Sort();
+        for (int j = 0; j + 1 < ys.Count; j++)
+            for (int i = 0; i + 1 < xs.Count; i++)
+            {
+                var mid = new Vector2((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2);
+                var size = new Vector2(xs[i + 1] - xs[i], ys[j + 1] - ys[j]);
+                if (size.x < 0.5f || size.y < 0.5f || System.Array.Exists(holes, h => h.Contains(mid))) continue;
+                var dark = R("Dark", root, C, C, mid, size).gameObject.AddComponent<Image>();
+                dark.color = new Color(0.02f, 0.03f, 0.07f, 0.84f);
+                spot.Add(dark.gameObject);
+            }
+        foreach (var h in holes)
+            foreach (var e in new[] { new Rect(h.xMin, h.yMax - 4, h.width, 8), new Rect(h.xMin, h.yMin - 4, h.width, 8), new Rect(h.xMin - 4, h.yMin, 8, h.height), new Rect(h.xMax - 4, h.yMin, 8, h.height) })
+            {
+                var edge = R("Edge", root, C, C, e.center, e.size).gameObject.AddComponent<Image>();
+                edge.color = Amber; edge.raycastTarget = false;
+                spot.Add(edge.gameObject);
+            }
+    }
+
+    // a big bouncing arrow; dir = where it points
+    void Point(float x, float y, float dx, float dy)
+    {
+        arrowAt = new Vector2(x, y); arrowDir = new Vector2(dx, dy);
+        arrow = R("Arrow", root, C, C, arrowAt, new Vector2(80, 80));
+        arrow.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
+        // pixel arrow made of bars, pointing right before it is rotated
+        for (int i = 0; i < 5; i++)
+        {
+            var bar = R("Bar", arrow, C, C, new Vector2(-10 + i * 10, 0), new Vector2(11, 80 - i * 16)).gameObject.AddComponent<Image>();
+            bar.color = Amber; bar.raycastTarget = false;
+        }
+        var tail = R("Tail", arrow, C, C, new Vector2(-32, 0), new Vector2(36, 32)).gameObject.AddComponent<Image>();
+        tail.color = Amber; tail.raycastTarget = false;
+        spot.Add(arrow.gameObject);
+    }
+
+    // the instruction box on the right, always in the same place
+    void Tip(int step, string title, string body, bool next)
+    {
+        nextTapped = false;
+        tipBox = Panel("Tutorial", root, 660, 62, 540, 566, modal);
+        var s = T("Step", tipBox, "STEP " + step + " OF 3", 28, Muted, TextAlignmentOptions.Center, headFont);
+        Box(s.rectTransform, 0, 206, 440, 44);
+        var h = T("Title", tipBox, title, 42, Amber, TextAlignmentOptions.Center, headFont);
+        Box(h.rectTransform, 0, 150, 450, 70);
+        h.enableAutoSizing = true; h.fontSizeMin = 18; h.fontSizeMax = 30; h.lineSpacing = 12;
+        var t = T("Text", tipBox, body, 38, Cream, TextAlignmentOptions.Center, bodyFont);
+        Box(t.rectTransform, 0, -10, 440, 250);
+        t.enableAutoSizing = true; t.fontSizeMin = 28; t.fontSizeMax = 44;
+        var skip = Btn(tipBox, "Skip", new Vector2(next ? -120 : 0, -196), new Vector2(170, 68), btnSlate, Cream);
+        skip.onClick.AddListener(() => { Play(clickClip); StartPlaying(); });
+        if (!next) return;
+        var b = Btn(tipBox, "Next  >", new Vector2(100, -196), new Vector2(230, 68), btnAmber, Ink);
+        b.onClick.AddListener(() => { Play(clickClip); nextTapped = true; });
+    }
+
+    void EndTip()
+    {
+        if (tipBox != null) Destroy(tipBox.gameObject);
+        tipBox = null; arrow = null;
+        foreach (var g in spot) Destroy(g);
+        spot.Clear();
     }
 
     // ================================================================ loop
     void Update()
     {
-        // conveyor stripes drift while cards move
-        if (beltStripes != null)
-        {
-            var uv = beltStripes.uvRect; uv.y = beltScroll; beltStripes.uvRect = uv;
-        }
-        if (!playing || quizOpen) return;
-
-        timeLeft -= Time.deltaTime;
-        if (timeLeft <= 0f) { timeLeft = 0f; RefreshStats(); Fail("TIME'S UP!", "The conveyor kept running and the algorithm got " + matched + " of " + goal + " matches."); return; }
-        RefreshStats();
-
-        if (busy || overlay != null) return;
+        if (arrow != null) arrow.anchoredPosition = arrowAt + arrowDir * (Mathf.Abs(Mathf.Sin(Time.time * 4f)) * 26f);
+        if (tutorial == null && (!playing || quizOpen || overlay != null)) return;
         if (KeyLeft()) Decide(false);
         else if (KeyRight()) Decide(true);
+        if (tutorial != null || !playing) return;
+
+        timeLeft -= Time.deltaTime;
+        if (timeLeft <= 0f) { timeLeft = 0f; RefreshStats(); Fail("TIME'S UP!", "You filled " + Filled + " of 3 skills."); return; }
+        MoveBelt(Time.deltaTime);
+        RefreshStats();
+    }
+
+    // cards never stop: they come in at the top, pass through the select zone and leave at the bottom
+    void MoveBelt(float dt)
+    {
+        slowLeft = Mathf.Max(0f, slowLeft - dt);
+        float move = (beltSpeed + beltSpeedStep * student) * (slowLeft > 0f ? 0.3f : 1f) * Mathf.Min(dt, 0.2f);
+        var uv = beltStripes.uvRect; uv.y = Mathf.Repeat(uv.y + move / 64f, 1f); beltStripes.uvRect = uv;
+
+        for (int i = cards.Count - 1; i >= 0; i--)
+        {
+            var v = cards[i];
+            v.rt.anchoredPosition += Vector2.down * move;
+            if (v.rt.anchoredPosition.y < ExitY) { Destroy(v.rt.gameObject); cards.RemoveAt(i); }
+        }
+        float top = cards.Count > 0 ? cards[cards.Count - 1].rt.anchoredPosition.y : SpawnY - CardGap;
+        if (top <= SpawnY - CardGap) cards.Add(Spawn(top + CardGap));
+
+        View found = null;
+        foreach (var v in cards) if (Mathf.Abs(v.rt.anchoredPosition.y) <= ZoneHalf) { found = v; break; }
+        if (found == inZone) return;
+        if (inZone != null)
+        {
+            // it left the zone without an answer: no heart lost, but say so if it was a match
+            SetActive(inZone, false); inZone.cg.alpha = 0.4f;
+            if (Fits(inZone.card)) Say("<color=#F5C04A>MISSED ONE!</color>", "I wanted that " + SkillOf(inZone.card) + " card. Another one is coming!");
+        }
+        inZone = found;
+        SetActive(inZone, true);
+        ShowButtonsReady();
+    }
+
+    // the buttons are bright only while there is a card to decide on
+    void ShowButtonsReady()
+    {
+        rejectButton.interactable = inZone != null && (tutorial == null || practiceWant == 0);
+        recommendButton.interactable = inZone != null && (tutorial == null || practiceWant == 1);
     }
 
     void RefreshStats()
@@ -293,176 +441,155 @@ public class AlgorithmChef : MonoBehaviour
         int s = Mathf.CeilToInt(timeLeft);
         timeText.text = (s / 60).ToString("00") + ":" + (s % 60).ToString("00");
         timeText.color = timeLeft <= 10f && playing ? Red : Cream;
-        matchedText.text = matched + " / " + goal;
-        scoreText.text = score.ToString("N0");
-        collectedText.text = "COLLECTED: " + matched + " / " + goal;
         for (int i = 0; i < hearts.Count; i++) hearts[i].sprite = i < livesLeft ? heartOn : heartOff;
     }
 
     // ================================================================ decisions
     void Decide(bool recommend)
     {
-        if (!playing || busy || now == null || overlay != null) return;
-        var card = now.card;
-        bool match = card.course == courseIdx;
-        bool right = recommend == match;
-        string kind = card.career ? "career" : "module";
-        var decided = now;
+        if (tutorial != null) { PracticePick(recommend); return; }
+        if (!playing || quizOpen || inZone == null || overlay != null) return;
+        var card = inZone.card;
+        bool right = recommend == Fits(card);
+        Take(recommend, right);
+        if (!right)
+        {
+            livesLeft--;
+            slowLeft = 2.5f;                        // slow the belt so there is time to read why
+            StartCoroutine(FlashSkills());
+        }
+        RefreshStats();
 
+        if (Filled >= Slots) { playing = false; StartCoroutine(StudentDone("STUDENT " + (student + 1) + " SORTED!", "All 3 skills filled. Nice work!", true)); }
+        else if (livesLeft <= 0) Fail("OUT OF HEARTS!", "Being an IT card isn't enough - it has to be one of the 3 skills.");
+    }
+
+    // takes the card off the belt and says why it was right or wrong
+    void Take(bool recommend, bool right)
+    {
+        var v = inZone; var card = v.card;
+        bool fits = Fits(card);
+        string skill = "<color=#F5C04A>" + SkillOf(card) + "</color>";
+        cards.Remove(v); inZone = null;
+        SetActive(v, false);
+        ShowButtonsReady();
+        Play(!right ? wrongClip : fits ? correctClip : clickClip);
+        if (right && fits)
+        {
+            slots[card.skill].filled = true;
+            Float("SKILL MATCHED!", Emerald);
+            Say("<color=#3DDC97>YES!</color>", skill + " is one of my 3 skills.");
+            StartCoroutine(FlyToSlot(v, card.skill));
+            return;
+        }
         if (right)
         {
-            wrongStreak = 0;
-            if (hint != null) hint.Progress();
-            if (match)
-            {
-                matched++; score += 150;
-                Play(correctClip);
-                Float("MATCH! +150", Emerald);
-                Explain("<color=#3DDC97>RECOMMENDED!</color>", "<b>" + card.name + "</b> is tagged " + card.tag + " - a perfect fit for the " + Me.shortTitle + " student.");
-            }
-            else
-            {
-                score += 50;
-                Play(clickClip);
-                Float("FILTERED +50", Amber);
-                Explain("<color=#F5C04A>GOOD REJECT!</color>", card.course < 0
-                    ? "<b>" + card.name + "</b> isn't an IT " + kind + " at all - filtered out."
-                    : "<b>" + card.name + "</b> belongs to the " + Courses[card.course].shortTitle + ", not this student - filtered out.");
-            }
+            Float("GOOD REJECT!", Amber);
+            Say("<color=#3DDC97>RIGHT!</color>", card.course < 0 ? "That's not even IT!" : skill + " is IT, but not one of my 3 skills.");
+        }
+        else if (fits)
+        {
+            Float("THAT ONE FITS!", Red);
+            Say("<color=#E8505B>OH NO!</color>", skill + " <b>is</b> one of my 3 skills. I wanted that!");
         }
         else
         {
-            livesLeft--; wrongStreak++;
-            Play(wrongClip);
-            Float(match ? "THAT WAS A MATCH!" : "WRONG PICK!", Red);
-            Explain("<color=#E8505B>" + (match ? "OOPS - IT MATCHED" : "OOPS - NOT A MATCH") + "</color>", match
-                ? "<b>" + card.name + "</b> is tagged " + card.tag + " - that's this student's track, so it should be RECOMMENDED."
-                : card.course < 0
-                    ? "<b>" + card.name + "</b> isn't an IT " + kind + ". REJECT cards that don't fit the student."
-                    : "<b>" + card.name + "</b> is for the " + Courses[card.course].shortTitle + ". This student wants " + TagList() + " cards.");
-            StartCoroutine(Shake(decided.rt));
+            Float(card.course < 0 ? "NOT AN IT SKILL!" : "NOT ONE OF THE 3!", Red);
+            Say("<color=#E8505B>NOT FOR ME!</color>", card.course < 0 ? "That's not even IT!" : skill + " is IT, but <b>not one of my 3 skills</b>.");
         }
-        RefreshStats();
-        StartCoroutine(Advance(decided, right && match));
-
-        if (matched >= goal) { playing = false; StartCoroutine(Win()); }
-        else if (livesLeft <= 0) Fail("NETWORK INTEGRITY LOST", "3 wrong picks crashed the algorithm. Shake it off and try again - read the card's tag and compare it with the student's track.");
-        else if (wrongStreak >= 2) { wrongStreak = 0; ShowHint(); }
+        StartCoroutine(SlideOff(v, recommend ? 1 : -1));
     }
 
-    // belt moves one slot: decided card goes down (or flies into the Matched Stack), next card becomes the current one
-    IEnumerator Advance(View decided, bool toStack)
+    // red flash around the 3 skills: "look here!"
+    IEnumerator FlashSkills()
     {
-        busy = true;
-        var old = prev;
-        prev = toStack ? null : decided;
-        var incoming = Spawn(SlotIn);
-        var promoted = next;
-        next = incoming;
-        now = promoted;
-        SetActive(decided, false);
-
-        if (toStack)
-        {
-            int slot = Mathf.Clamp(matched - 1, 0, stackSlots.Count - 1);
-            StartCoroutine(FlyToStack(decided, slot));
-        }
-
-        float t = 0f, dur = 0.32f;
-        float yOld = old != null ? old.rt.anchoredPosition.y : 0, yDec = decided.rt.anchoredPosition.y, yPro = promoted.rt.anchoredPosition.y, yIn = incoming.rt.anchoredPosition.y;
-        while (t < dur)
-        {
-            t += Time.deltaTime;
-            float k = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / dur));
-            if (old != null) { old.rt.anchoredPosition = new Vector2(0, Mathf.Lerp(yOld, SlotOut, k)); old.cg.alpha = Mathf.Lerp(0.45f, 0f, k); }
-            if (!toStack) { decided.rt.anchoredPosition = new Vector2(decided.rt.anchoredPosition.x, Mathf.Lerp(yDec, SlotPrev, k)); decided.cg.alpha = Mathf.Lerp(1f, 0.45f, k); }
-            promoted.rt.anchoredPosition = new Vector2(0, Mathf.Lerp(yPro, SlotNow, k));
-            promoted.cg.alpha = Mathf.Lerp(0.6f, 1f, k);
-            promoted.rt.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, k);
-            incoming.rt.anchoredPosition = new Vector2(0, Mathf.Lerp(yIn, SlotNext, k));
-            beltScroll -= Time.deltaTime * 0.9f;
-            yield return null;
-        }
-        if (old != null) Destroy(old.rt.gameObject);
-        SetActive(now, true);
-        busy = false;
+        for (int i = 0; i < 8; i++) { skillsFrame.color = i % 2 == 0 ? Red : Amber; yield return new WaitForSeconds(0.13f); }
+        skillsFrame.color = Amber;
     }
 
-    IEnumerator FlyToStack(View v, int slot)
+    // a rejected (or wrongly recommended) card is pushed off the side of the belt
+    IEnumerator SlideOff(View v, int side)
     {
-        var target = stackSlots[slot];
-        v.rt.SetParent(root, true);
-        Vector3 from = v.rt.position, to = target.rectTransform.position;
-        float t = 0f, dur = 0.45f;
-        while (t < dur)
+        Vector2 from = v.rt.anchoredPosition;
+        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.3f)
         {
-            t += Time.deltaTime;
-            float k = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / dur));
-            v.rt.position = Vector3.Lerp(from, to, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 60f * canvas.scaleFactor;
-            v.rt.localScale = Vector3.one * Mathf.Lerp(1f, 0.18f, k);
-            v.cg.alpha = Mathf.Lerp(1f, 0.3f, k);
+            v.rt.anchoredPosition = from + new Vector2(side * 640f * t * t, 0);
+            v.cg.alpha = 1f - t;
             yield return null;
         }
-        target.sprite = Icon(v.card.icon); target.color = Color.white; target.preserveAspect = true;
-        StartCoroutine(MinigameHint.Pulse(target.rectTransform, 2));
         Destroy(v.rt.gameObject);
     }
 
-    IEnumerator Shake(RectTransform rt)
+    IEnumerator FlyToSlot(View v, int slot)
     {
-        if (rt == null) yield break;
-        for (int i = 0; i < 6 && rt != null; i++)
+        int round = roundId;
+        v.rt.SetParent(root, true);
+        Vector3 from = v.rt.position, to = slots[slot].rt.position;
+        for (float t = 0f; t < 1f; t += Time.deltaTime / 0.45f)
         {
-            rt.anchoredPosition = new Vector2((i % 2 == 0 ? 1 : -1) * 16f, rt.anchoredPosition.y);
-            yield return new WaitForSeconds(0.035f);
+            float k = Mathf.SmoothStep(0, 1, t);
+            v.rt.position = Vector3.Lerp(from, to, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 60f * canvas.scaleFactor;
+            v.rt.localScale = Vector3.one * Mathf.Lerp(1f, 0.3f, k);
+            v.cg.alpha = Mathf.Lerp(1f, 0.3f, k);
+            yield return null;
         }
-        if (rt != null) rt.anchoredPosition = new Vector2(0, rt.anchoredPosition.y);
+        Destroy(v.rt.gameObject);
+        if (round != roundId) yield break;      // a new round started meanwhile
+        PaintSlot(slot);
+        StartCoroutine(MinigameHint.Pulse(slots[slot].rt, 2));
     }
 
-    void ShowHint()
-    {
-        if (now == null) return;
-        var card = now.card;
-        bool match = card.course == courseIdx;
-        Explain("<color=#F5C04A>HINT</color>",
-            "This student's cards are tagged " + TagList() + ". This card says <color=#F5C04A>" + card.tag + "</color> - " +
-            (match ? "same track, so press <color=#3DDC97>RECOMMEND</color>!" : "not one of theirs, so press <color=#E8505B>REJECT</color>!"));
-        if (now.tagChip != null) StartCoroutine(MinigameHint.Pulse(now.tagChip));
-        StartCoroutine(MinigameHint.Pulse(match ? recommendBtn : rejectBtn));
-    }
+    // ================================================================ end of a student
+    // Nobody gets stuck: out of hearts or time just ends this student. Either way players see what the student
+    // would learn on that diploma, then the next student steps up.
+    readonly List<int> lost = new List<int>();          // positions in order that ran out of hearts or time
 
-    // ================================================================ end of round
     void Fail(string title, string body)
     {
         if (!playing) return;
         playing = false;
-        StartCoroutine(FailLater(title, body));
+        lost.Add(student);
+        StartCoroutine(StudentDone(title, body, false));
     }
 
-    IEnumerator FailLater(string title, string body)
+    // the 3 skills of a diploma, each with a module and a career from the cards
+    string WhatYouLearn(int course)
     {
-        yield return new WaitForSeconds(0.55f);
-        Play(wrongClip);
-        Overlay(title, body + "\n\nYou'll get a new student to match.", "Try again", modalDanger, () =>
+        var text = "";
+        for (int i = 0; i < Slots; i++)
         {
-            int c = courseIdx;
-            if (Courses.Length > 1) { c = Random.Range(0, Courses.Length - 1); if (c >= courseIdx) c++; }
-            NewRound(c);
-            playing = true;
-            if (hint != null) hint.Progress();
-        });
+            var all = AllCards().FindAll(k => k.course == course && k.skill == i);
+            var module = all.Find(k => !k.career); var job = all.Find(k => k.career);
+            text += "\n<color=#F5C04A>" + Courses[course].skills[i] + "</color>\n" + (module != null ? module.name : "") +
+                    (job != null ? (module != null ? "  >  " : "") + job.name : "");
+        }
+        return text;
     }
 
-    IEnumerator Win()
+    IEnumerator StudentDone(string title, string body, bool won)
     {
-        busy = true;
-        yield return new WaitForSeconds(0.9f);
+        yield return new WaitForSeconds(1.1f);
+        Play(won ? completeClip : wrongClip);
+        PaintPips(student + 1);
+        bool last = student + 1 >= order.Count;
+        Overlay(title, body + "\n\nIn the <color=#3DDC97>" + Me.full + "</color> you'd learn:" + WhatYouLearn(courseIdx),
+            last ? "Next  >" : "Next student  >", won ? modalWin : modal, () =>
+            {
+                if (last) { Ending(); return; }
+                NewRound(student + 1);
+                playing = true;
+            });
+    }
+
+    void Ending()
+    {
+        int sorted = order.Count - lost.Count;
         Play(completeClip);
         Overlay("ALGORITHM FIXED!",
-            "You recommended <color=#3DDC97>" + goal + " perfect matches</color> for the " + Me.shortTitle + " student!\n\n" +
-            "That's exactly how a <color=#F5C04A>recommendation algorithm</color> works: it compares a person's profile with the tags on every item, " +
+            "You sorted <color=#3DDC97>" + sorted + " of " + order.Count + " students</color>" + (sorted == order.Count ? " - perfect!" : ". The algorithm learned the rest from you!") + "\n\n" +
+            "That's how a <color=#F5C04A>recommendation algorithm</color> works: it compares a person's profile with every item, " +
             "recommends the matches and filters out the rest.\n\n" +
-            "YouTube, Spotify and online shops run algorithms like this on <color=#F5C04A>cloud servers</color>, matching millions of people in a split second.",
+            "YouTube and Spotify run algorithms like this on <color=#F5C04A>cloud servers</color> for millions of people.",
             "Next  >", modalWin, () => Quiz(NextQuestion()));
     }
 
@@ -492,17 +619,26 @@ public class AlgorithmChef : MonoBehaviour
         feedback.enableAutoSizing = true; feedback.fontSizeMin = 22; feedback.fontSizeMax = 32;
         var opts = new List<Button>();
         Button cont = null;
-        for (int i = 0; i < q.options.Length; i++)
+        // shuffled, so the right answer isn't always in the same place
+        var order = new int[q.options.Length];
+        for (int i = 0; i < order.Length; i++)
         {
-            int idx = i;
-            var b = Btn(card, (i + 1) + ".  " + q.options[i], new Vector2(0, 95 - i * 88), new Vector2(1120, 76), btnSlate, Cream);
-            opts.Add(b);
+            int j = Random.Range(0, i + 1);
+            order[i] = order[j]; order[j] = i;
+        }
+        for (int i = 0; i < order.Length; i++)
+        {
+            int idx = order[i];            // position in q.options; i is the button's row
+            var b = Btn(card, (i + 1) + ".  " + q.options[idx], new Vector2(0, 95 - i * 88), new Vector2(1120, 76), btnSlate, Cream);
+    opts.Add(b);
+            var ot = b.GetComponentInChildren<TextMeshProUGUI>();
+            ot.font = bodyFont; ot.fontSizeMin = 26; ot.fontSizeMax = 42; ot.lineSpacing = 0;      // full sentences: the easier font
             b.onClick.AddListener(() =>
             {
                 if (idx == q.correct)
                 {
                     Play(correctClip);
-                    for (int k = 0; k < opts.Count; k++) if (k != idx) opts[k].gameObject.SetActive(false);
+                    foreach (var other in opts) if (other != b) other.gameObject.SetActive(false);
                     var img = b.GetComponent<Image>(); img.sprite = btnGreen; b.interactable = false;
                     b.GetComponentInChildren<TextMeshProUGUI>().color = Ink;
                     feedback.color = Emerald; feedback.text = "<b>Correct!</b>  " + q.why;
@@ -558,15 +694,11 @@ public class AlgorithmChef : MonoBehaviour
         btnRed = Resources.Load<Sprite>("PixelSkin/pixel_btn_red");
         btnSlate = Resources.Load<Sprite>("PixelSkin/pixel_btn_slate");
         btnGreen = Resources.Load<Sprite>("AlgorithmChef/ac_btn_green") ?? btnAmber;
-        cardSprite = Resources.Load<Sprite>("AlgorithmChef/ac_card");
-        glowSprite = Resources.Load<Sprite>("AlgorithmChef/ac_glow");
-        tagSprite = Resources.Load<Sprite>("AlgorithmChef/ac_tag");
-        heartOn = Resources.Load<Sprite>("AlgorithmChef/ac_heart");
-        heartOff = Resources.Load<Sprite>("AlgorithmChef/ac_heart_off");
-        clockIcon = Resources.Load<Sprite>("AlgorithmChef/ac_clock");
-        checkIcon = Resources.Load<Sprite>("AlgorithmChef/ac_check");
-        headFont = Resources.Load<TMP_FontAsset>("PixelSkin/PixelifySans SDF");
-        bodyFont = Resources.Load<TMP_FontAsset>("OHFont SDF") ?? headFont;
+        cardSprite = Icon("card"); glowSprite = Icon("glow"); tagSprite = Icon("tag");
+        heartOn = Icon("heart"); heartOff = Icon("heart_off"); clockIcon = Icon("clock"); checkIcon = Icon("check");
+        // titles, skills and buttons: Press Start 2P (wide and blocky, reads well even on a phone); sentences: the game font
+        bodyFont = Resources.Load<TMP_FontAsset>("OHFont SDF");
+        headFont = Resources.Load<TMP_FontAsset>("AlgorithmChef/ChefTitle SDF") ?? bodyFont;
         if (modal == null || cardSprite == null) Debug.LogWarning("[AlgorithmChef] Missing sprites - run Tools > Algorithm Chef > Build Scene once.");
     }
 
@@ -593,153 +725,109 @@ public class AlgorithmChef : MonoBehaviour
         var bg = R("Background", canvasRT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         bg.gameObject.AddComponent<Image>().color = Navy;
         CircuitBackdrop(bg);
-
         root = R("Layout", canvasRT, C, C, Vector2.zero, new Vector2(1920, 1080));
 
-        // ---------- top bar ----------
-        var title = Panel("Title", root, -590, 470, 660, 110, modal);
-        var t1 = T("Name", title, "ALGORITHM CHEF", 40, Amber, TextAlignmentOptions.Left, headFont);
-        OHPopup.Place(t1.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(30, -4), new Vector2(-20, -12));
-        var t2 = T("Sub", title, "COURSE & ELECTIVE MATCHER", 26, Muted, TextAlignmentOptions.Left, bodyFont);
-        OHPopup.Place(t2.rectTransform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(30, 10), new Vector2(-20, 4));
-
-        var stats = Panel("Stats", root, 75, 470, 650, 110, modal);
-        timeText = Stat(stats, -215, "TIME", "01:30", clockIcon);
-        matchedText = Stat(stats, 0, "MATCHED", "0 / " + goal, null);
-        scoreText = Stat(stats, 215, "SCORE", "0", null);
-        scoreText.color = Amber;
-
-        var integ = Panel("Integrity", root, 660, 470, 500, 110, modal);
-        var it = T("Label", integ, "NETWORK INTEGRITY", 24, Muted, TextAlignmentOptions.Center, headFont);
-        OHPopup.Place(it.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(10, 0), new Vector2(-10, -10));
-        for (int i = 0; i < lives; i++)
+        // ---------- one slim top bar: time, students, hearts ----------
+        var bar = Panel("Top Bar", root, 0, 478, 1300, 96, modal);
+        Pic("Clock", bar, -590, 0, 46, clockIcon);
+        timeText = T("Time", bar, "00:00", 46, Cream, TextAlignmentOptions.Left, headFont);
+        Box(timeText.rectTransform, -460, 0, 190, 76);
+        var st = T("Students", bar, "STUDENT", 30, Muted, TextAlignmentOptions.Right, headFont);
+        Box(st.rectTransform, -200, 0, 200, 60);
+        for (int i = 0; i < Courses.Length; i++)
         {
-            var h = R("Heart " + i, integ, C, C, new Vector2((i - (lives - 1) / 2f) * 70, -18), new Vector2(52, 52)).gameObject.AddComponent<Image>();
-            h.sprite = heartOn; h.preserveAspect = true;
-            hearts.Add(h);
+            var pip = Panel("Student " + (i + 1), bar, -50 + i * 76, 0, 66, 56, btnSlate);
+            studentPips.Add(pip.GetComponent<Image>());
+            var pt = T("Number", pip, (i + 1).ToString(), 32, Muted, TextAlignmentOptions.Center, headFont);
+            OHPopup.Place(pt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0, -6), new Vector2(0, 6));
+            studentPipTexts.Add(pt);
+        }
+        for (int i = 0; i < lives; i++) hearts.Add(Pic("Heart " + i, bar, 440 + i * 70, 0, 56, heartOn));
+
+        // ---------- left: the 3 skills, as big as possible ----------
+        var frame = Panel("Skills Frame", root, -660, 88, 556, 660, null);
+        skillsFrame = frame.GetComponent<Image>(); skillsFrame.color = Amber;
+        var left = Panel("Skills", frame, 0, 0, 540, 644, modal);
+        var l1 = T("Heading", left, "FIND THESE", 32, Muted, TextAlignmentOptions.Center, headFont);
+        Box(l1.rectTransform, 0, 280, 480, 50);
+        var l2 = T("Heading 2", left, "3 SKILLS", 58, Amber, TextAlignmentOptions.Center, headFont);
+        Box(l2.rectTransform, 0, 228, 480, 84);
+        for (int i = 0; i < Slots; i++)
+        {
+            var row = Panel("Skill " + (i + 1), left, 0, 104 - i * 158, 484, 142, btnSlate);
+            var k = slots[i] = new SkillSlot { rt = row, back = row.GetComponent<Image>() };
+            var box = Panel("Icon Box", row, -172, 0, 108, 108, tagSprite);
+            k.icon = Pic("Icon", box, 0, 0, 80, null);
+            k.label = T("Skill", row, "", 38, Cream, TextAlignmentOptions.Left, headFont);
+            Box(k.label.rectTransform, 58, 0, 324, 116);
+            k.label.enableAutoSizing = true; k.label.fontSizeMin = 16; k.label.fontSizeMax = 27; k.label.lineSpacing = 22;
+            k.tick = Pic("Tick", row, 210, 44, 62, checkIcon);
         }
 
-        // ---------- student profile (left) ----------
-        var prof = Panel("Student Profile", root, -660, 70, 520, 640, modal);
-        var frame = R("Portrait Frame", prof, new Vector2(0, 1), new Vector2(0, 1), new Vector2(105, -105), new Vector2(150, 150));
-        var fi = frame.gameObject.AddComponent<Image>(); fi.sprite = tagSprite; fi.type = Image.Type.Sliced; fi.color = Slate;
-        portrait = R("Portrait", frame, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-12, -12)).gameObject.AddComponent<Image>();
-        portrait.preserveAspect = true;
-        courseText = T("Course", prof, "", 30, Amber, TextAlignmentOptions.TopLeft, headFont);
-        OHPopup.Place(courseText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(195, -185), new Vector2(-24, -28));
-        courseText.enableAutoSizing = true; courseText.fontSizeMin = 18; courseText.fontSizeMax = 30;
-        trackText = T("Track", prof, "", 26, Cream, TextAlignmentOptions.Left, headFont);
-        OHPopup.Place(trackText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -240), new Vector2(-20, -198));
-        trackText.enableAutoSizing = true; trackText.fontSizeMin = 16; trackText.fontSizeMax = 26;
-        var likesLabel = T("Likes", prof, "LIKES:", 22, Muted, TextAlignmentOptions.Left, headFont);
-        OHPopup.Place(likesLabel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -276), new Vector2(-20, -246));
-        for (int i = 0; i < 3; i++)
-        {
-            var chip = R("Like " + i, prof, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
-            OHPopup.Place(chip, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -350 - i * 74), new Vector2(-24, -284 - i * 74));
-            var ci = chip.gameObject.AddComponent<Image>(); ci.sprite = btnSlate; ci.type = Image.Type.Sliced;
-            var lt = T("Text", chip, "", 26, Cream, TextAlignmentOptions.Left, headFont);
-            OHPopup.Place(lt.rectTransform, Vector2.zero, Vector2.one, new Vector2(22, 4), new Vector2(-12, -4));
-            lt.enableAutoSizing = true; lt.fontSizeMin = 16; lt.fontSizeMax = 26;
-            likeTexts.Add(lt);
-        }
-        var look = T("Look", prof, "LOOK FOR CARDS TAGGED:", 20, Muted, TextAlignmentOptions.Left, headFont);
-        OHPopup.Place(look.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 70), new Vector2(-20, 100));
-        for (int i = 0; i < 3; i++)
-        {
-            var chip = R("Tag " + i, prof, new Vector2(0, 0), new Vector2(0, 0), new Vector2(98 + i * 160, 42), new Vector2(150, 44));
-            var ci = chip.gameObject.AddComponent<Image>(); ci.sprite = btnAmber; ci.type = Image.Type.Sliced;
-            var lt = T("Text", chip, "", 22, Ink, TextAlignmentOptions.Center, headFont);
-            OHPopup.Place(lt.rectTransform, Vector2.zero, Vector2.one, new Vector2(6, 2), new Vector2(-6, -2));
-            lt.enableAutoSizing = true; lt.fontSizeMin = 12; lt.fontSizeMax = 22;
-            tagLabels.Add(lt);
-        }
-
-        // ---------- conveyor (middle) ----------
-        var rails = R("Conveyor", root, C, C, new Vector2(0, 10), new Vector2(680, 800));
-        var ri = rails.gameObject.AddComponent<Image>(); ri.color = Ink;
+        // ---------- middle: the conveyor ----------
+        var rails = R("Conveyor", root, C, C, new Vector2(0, BeltY), new Vector2(680, BeltH));
+        rails.gameObject.AddComponent<Image>().color = Ink;
         var beltArea = R("Belt", rails, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         OHPopup.Place(beltArea, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-22, 0));
         beltStripes = beltArea.gameObject.AddComponent<RawImage>();
         beltStripes.texture = StripeTexture();
-        beltStripes.uvRect = new Rect(0, 0, 1, 800f / 64f);
+        beltStripes.uvRect = new Rect(0, 0, 1, BeltH / 64f);
         beltArea.gameObject.AddComponent<RectMask2D>();
         for (int side = -1; side <= 1; side += 2)
         {
             var rail = R("Rail", rails, new Vector2(side < 0 ? 0 : 1, 0), new Vector2(side < 0 ? 0 : 1, 1), new Vector2(side * -11, 0), new Vector2(22, 0));
             rail.gameObject.AddComponent<Image>().color = Slate;
         }
-        belt = R("Cards", beltArea, C, C, Vector2.zero, new Vector2(636, 800));
-
-        // ---------- matched stack (right) ----------
-        var stack = Panel("Matched Stack", root, 660, 175, 500, 430, modal);
-        var sh = T("Heading", stack, "MATCHED STACK", 28, Muted, TextAlignmentOptions.Center, headFont);
-        OHPopup.Place(sh.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(10, -70), new Vector2(-10, -22));
-        stackGrid = R("Grid", stack, C, C, new Vector2(0, -8), new Vector2(420, 260));
-        int cols = 3, rows = Mathf.CeilToInt(goal / 3f);
-        for (int i = 0; i < goal; i++)
+        var zoneTint = R("Zone Tint", beltArea, C, C, Vector2.zero, new Vector2(636, 226)).gameObject.AddComponent<Image>();
+        zoneTint.color = new Color(Amber.r, Amber.g, Amber.b, 0.16f); zoneTint.raycastTarget = false;
+        belt = R("Cards", beltArea, C, C, Vector2.zero, new Vector2(636, BeltH));
+        // the select zone's frame sits on top of the cards
+        foreach (var e in new[] { new Vector4(0, 113, 636, 8), new Vector4(0, -113, 636, 8), new Vector4(-314, 0, 8, 226), new Vector4(314, 0, 8, 226) })
         {
-            int cx = i % cols, cy = i / cols;
-            var slot = R("Slot " + i, stackGrid, C, C, new Vector2((cx - 1) * 135, ((rows - 1) / 2f - cy) * 125), new Vector2(112, 112));
-            var si = slot.gameObject.AddComponent<Image>(); si.sprite = tagSprite; si.type = Image.Type.Sliced; si.color = Slate;
-            var icon = R("Icon", slot, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, -30)).gameObject.AddComponent<Image>();
-            icon.color = new Color(1, 1, 1, 0); icon.preserveAspect = true;
-            stackSlots.Add(icon);
+            var line = R("Zone Edge", beltArea, C, C, new Vector2(e.x, e.y), new Vector2(e.z, e.w)).gameObject.AddComponent<Image>();
+            line.color = Amber; line.raycastTarget = false;
         }
-        collectedText = T("Collected", stack, "", 26, Amber, TextAlignmentOptions.Center, headFont);
-        OHPopup.Place(collectedText.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(10, 18), new Vector2(-10, 60));
+        var zoneTab = R("Zone Label", beltArea, C, C, new Vector2(0, -128), new Vector2(230, 32));
+        var zi = zoneTab.gameObject.AddComponent<Image>(); zi.color = Amber; zi.raycastTarget = false;
+        var zt = T("Text", zoneTab, "SELECT ZONE", 24, Ink, TextAlignmentOptions.Center, headFont);
+        OHPopup.Place(zt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0, -8), new Vector2(0, 8));
 
-        // ---------- what just happened (right, under the stack) ----------
-        explainCard = Panel("Explain", root, 660, -150, 500, 200, modal);
-        explainTitle = T("Title", explainCard, "", 26, Amber, TextAlignmentOptions.TopLeft, headFont);
-        OHPopup.Place(explainTitle.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -56), new Vector2(-210, -18));   // HINT button sits top-right
-        explainText = T("Text", explainCard, "", 28, Cream, TextAlignmentOptions.TopLeft, bodyFont);
-        OHPopup.Place(explainText.rectTransform, Vector2.zero, Vector2.one, new Vector2(26, 16), new Vector2(-20, -60));
-        explainText.enableAutoSizing = true; explainText.fontSizeMin = 18; explainText.fontSizeMax = 28; explainText.lineSpacing = -4;
+        // ---------- buttons, right under the belt ----------
+        rejectBtn = BigButton("Reject", -226, "REJECT", "not one of the 3", btnRed, Cream, () => Decide(false), "LEFT");
+        recommendBtn = BigButton("Recommend", 226, "RECOMMEND", "it's one of the 3!", btnGreen, Ink, () => Decide(true), "RIGHT");
+        rejectButton = rejectBtn.GetComponent<Button>(); recommendButton = recommendBtn.GetComponent<Button>();
 
-        // ---------- buttons ----------
-        rejectBtn = BigButton("Reject", -660, -330, "[ REJECT ]", btnRed, Cream, () => Decide(false), "LEFT");
-        recommendBtn = BigButton("Recommend", 660, -330, "[ RECOMMEND ]", btnGreen, Ink, () => Decide(true), "RIGHT");
-
-        // ---------- footer ----------
-        footer = Panel("Footer", root, 0, -480, 1840, 96, modal);
-        var f1 = T("Line", footer, "MATCH MODULES & CAREERS TO THE STUDENT'S COURSE  •  RECOMMEND OR REJECT", 30, Amber, TextAlignmentOptions.Center, headFont);
-        OHPopup.Place(f1.rectTransform, Vector2.zero, Vector2.one, new Vector2(20, 8), new Vector2(-20, -8));
-        f1.enableAutoSizing = true; f1.fontSizeMin = 18; f1.fontSizeMax = 30;
+        // ---------- right: the student and what they say ----------
+        var right = Panel("Student", root, 660, 88, 540, 644, modal);
+        var pf = Panel("Portrait Frame", right, 0, 192, 220, 220, tagSprite);
+        portrait = Pic("Portrait", pf, 0, 0, 204, null);
+        courseText = T("Course", right, "", 32, Cream, TextAlignmentOptions.Center, bodyFont);
+        Box(courseText.rectTransform, 0, 28, 480, 96);
+        courseText.enableAutoSizing = true; courseText.fontSizeMin = 26; courseText.fontSizeMax = 36;
+        var bubble = Panel("Speech", right, 0, -166, 484, 266, btnSlate);
+        sayTitle = T("Title", bubble, "", 38, Amber, TextAlignmentOptions.Center, headFont);
+        Box(sayTitle.rectTransform, 0, 86, 440, 64);
+        sayText = T("Text", bubble, "", 36, Cream, TextAlignmentOptions.Center, bodyFont);
+        Box(sayText.rectTransform, 0, -30, 440, 170);
+        sayText.enableAutoSizing = true; sayText.fontSizeMin = 28; sayText.fontSizeMax = 42;
     }
 
-    TextMeshProUGUI Stat(RectTransform parent, float x, string label, string value, Sprite icon)
+    RectTransform BigButton(string name, float x, string label, string sub, Sprite sprite, Color fg, System.Action click, string key)
     {
-        var l = T(label, parent, label, 20, Muted, TextAlignmentOptions.Center, headFont);
-        Box(l.rectTransform, x, 22, 200, 30);
-        var v = T(label + " Value", parent, value, 38, Cream, TextAlignmentOptions.Center, headFont);
-        Box(v.rectTransform, x + (icon != null ? 18 : 0), -16, 180, 48);
-        if (icon != null)
-        {
-            var i = R(label + " Icon", parent, C, C, new Vector2(x - 72, -16), new Vector2(34, 34)).gameObject.AddComponent<Image>();
-            i.sprite = icon; i.preserveAspect = true;
-        }
-        return v;
-    }
-
-    RectTransform BigButton(string name, float x, float y, string label, Sprite sprite, Color fg, System.Action click, string key)
-    {
-        var b = Btn(root, label, new Vector2(x, y), new Vector2(480, 130), sprite, fg);
+        var b = Btn(root, label, new Vector2(x, -368), new Vector2(424, 140), sprite, fg);
         b.name = name;
         var t = b.GetComponentInChildren<TextMeshProUGUI>();
-        t.fontSizeMax = 46; t.fontSize = 46; t.fontStyle = FontStyles.Bold;
+        t.fontSizeMax = 36;
+        OHPopup.Place(t.rectTransform, new Vector2(0, 0.34f), Vector2.one, new Vector2(16, 0), new Vector2(-16, -4));
+        var k = T("Sub", b.transform, sub + (IsMobile() ? "" : "  [" + key + "]"), 28, fg, TextAlignmentOptions.Center, bodyFont);
+        OHPopup.Place(k.rectTransform, Vector2.zero, new Vector2(1, 0.4f), new Vector2(10, 8), new Vector2(-10, 0));
+        k.enableAutoSizing = true; k.fontSizeMin = 24; k.fontSizeMax = 34; k.fontStyle = FontStyles.Bold;
+        var cb = b.colors; cb.disabledColor = new Color(0.5f, 0.5f, 0.55f, 1f); cb.fadeDuration = 0.05f; b.colors = cb;
         b.onClick.AddListener(() => click());
-        if (!IsMobile())
-        {
-            var k = T("Key", b.transform, "[" + key + "]", 20, fg, TextAlignmentOptions.Bottom, headFont);
-            OHPopup.Place(k.rectTransform, Vector2.zero, new Vector2(1, 0.32f), new Vector2(0, 6), Vector2.zero);
-            k.alpha = 0.7f;
-            OHPopup.Place(t.rectTransform, new Vector2(0, 0.25f), Vector2.one, new Vector2(20, 0), new Vector2(-20, -6));
-        }
         return (RectTransform)b.transform;
     }
 
-    // a card on the conveyor
+    // a card on the conveyor: what it is, and (biggest) which skill it teaches
     View Spawn(float y)
     {
         var card = Draw();
@@ -754,65 +842,51 @@ public class AlgorithmChef : MonoBehaviour
 
         var bgImg = rt.gameObject.AddComponent<Image>(); bgImg.sprite = cardSprite; bgImg.type = Image.Type.Sliced; bgImg.raycastTarget = false;
         if (cardSprite == null) bgImg.color = Cream;
+        var iconBox = Panel("Icon Box", rt, -196, 0, 144, 144, tagSprite);
+        Pic("Icon", iconBox, 0, 0, 106, Icon(IconOf(card)));
 
-        var iconBox = R("Icon Box", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(92, 0), new Vector2(136, 136));
-        var ib = iconBox.gameObject.AddComponent<Image>(); ib.sprite = tagSprite; ib.type = Image.Type.Sliced; ib.color = Slate;
-        var icon = R("Icon", iconBox, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-34, -34)).gameObject.AddComponent<Image>();
-        icon.sprite = Icon(card.icon); icon.preserveAspect = true;
-
-        var head = T("Head", rt, card.head, 24, CardMuted, TextAlignmentOptions.TopLeft, headFont);
-        OHPopup.Place(head.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(180, -54), new Vector2(-20, -18));
-        var nm = T("Name", rt, card.name.ToUpperInvariant(), 38, CardInk, TextAlignmentOptions.Left, headFont);
-        OHPopup.Place(nm.rectTransform, Vector2.zero, Vector2.one, new Vector2(180, 56), new Vector2(-20, -52));
-        nm.enableAutoSizing = true; nm.fontSizeMin = 22; nm.fontSizeMax = 38; nm.lineSpacing = -12;
-
-        var chip = R("Tag", rt, new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, Vector2.zero);
-        var tagText = T("Text", chip, card.tag, 20, Cream, TextAlignmentOptions.Center, headFont);
-        float w = Mathf.Clamp(tagText.GetPreferredValues(card.tag, 400, 40).x + 30, 120, 380);
-        chip.anchoredPosition = new Vector2(180 + w / 2f, 34); chip.sizeDelta = new Vector2(w, 38);
-        var tagImg = chip.gameObject.AddComponent<Image>(); tagImg.sprite = tagSprite; tagImg.type = Image.Type.Sliced;
-        tagImg.color = card.course == courseIdx ? Hex("#2C3560") : card.course < 0 ? Hex("#5A3A48") : Hex("#2C3560");
-        OHPopup.Place(tagText.rectTransform, Vector2.zero, Vector2.one, new Vector2(8, 2), new Vector2(-8, -2));
-        tagText.transform.SetAsLastSibling();
-        v.tagChip = chip;
+        var nm = T("Name", rt, card.name, 34, CardInk, TextAlignmentOptions.Left, bodyFont);
+        Box(nm.rectTransform, 82, 46, 376, 86);
+        nm.enableAutoSizing = true; nm.fontSizeMin = 28; nm.fontSizeMax = 40; nm.lineSpacing = -18; nm.fontStyle = FontStyles.Bold;
+        var chip = Panel("Skill", rt, 82, -42, 376, 90, tagSprite);
+        var sk = T("Text", chip, SkillOf(card), 32, Amber, TextAlignmentOptions.Center, headFont);
+        Box(sk.rectTransform, 0, 0, 350, 78);
+        sk.enableAutoSizing = true; sk.fontSizeMin = 14; sk.fontSizeMax = 24; sk.lineSpacing = 14;
         return v;
     }
 
     void SetActive(View v, bool on)
     {
         if (v == null) return;
-        if (v.glow != null) v.glow.gameObject.SetActive(on);
-        v.cg.alpha = on ? 1f : v.cg.alpha;
+        v.glow.gameObject.SetActive(on);
+        if (on) v.cg.alpha = 1f;
         v.rt.localScale = Vector3.one * (on ? 1f : 0.92f);
     }
 
-    void Explain(string title, string body)
-    {
-        if (explainTitle != null) explainTitle.text = title;
-        if (explainText != null) explainText.text = body;
-    }
+    void Say(string title, string body) { sayTitle.text = Strong(title); sayText.text = Strong(body); }
+
+    // coloured words are the important ones: make them bold too
+    static string Strong(string s) => (s ?? "").Replace("<color=", "<b><color=").Replace("</color>", "</color></b>");
 
     void Float(string text, Color c)
     {
-        var t = T("Float", root, text, 40, c, TextAlignmentOptions.Center, headFont);
-        Box(t.rectTransform, 0, 128, 900, 64);      // in the gap between the current card and the next one
-        t.fontStyle = FontStyles.Bold;
-        t.outlineWidth = 0.25f; t.outlineColor = Ink;
-        StartCoroutine(FloatUp(t));
+        // on its own dark plate under the select zone, so it is readable over the belt and the cards
+        var plate = Panel("Float", root, 0, BeltY - 200, 480, 76, modal);
+        var g = plate.gameObject.AddComponent<CanvasGroup>(); g.blocksRaycasts = false;
+        var t = T("Text", plate, text, 38, c, TextAlignmentOptions.Center, headFont);
+        OHPopup.Place(t.rectTransform, Vector2.zero, Vector2.one, new Vector2(14, 2), new Vector2(-14, -2));
+        t.enableAutoSizing = true; t.fontSizeMin = 16; t.fontSizeMax = 26;
+        StartCoroutine(FloatAway(plate, g));
     }
 
-    IEnumerator FloatUp(TextMeshProUGUI t)
+    IEnumerator FloatAway(RectTransform rt, CanvasGroup g)
     {
-        float time = 0f;
-        var start = t.rectTransform.anchoredPosition;
-        while (time < 0.9f && t != null)
+        for (float time = 0f; time < 1.1f; time += Time.deltaTime)
         {
-            time += Time.deltaTime;
-            t.rectTransform.anchoredPosition = start + new Vector2(0, time * 45f);
-            t.alpha = 1f - Mathf.Clamp01((time - 0.45f) / 0.45f);
+            g.alpha = 1f - Mathf.Clamp01((time - 0.75f) / 0.35f);
             yield return null;
         }
-        if (t != null) Destroy(t.gameObject);
+        Destroy(rt.gameObject);
     }
 
     void Overlay(string heading, string body, string button, Sprite panelSprite, System.Action onClick)
@@ -825,10 +899,57 @@ public class AlgorithmChef : MonoBehaviour
         var h = T("Heading", card, heading, 46, Amber, TextAlignmentOptions.Center, headFont);
         Box(h.rectTransform, 0, 285, 1100, 70);
         var t = T("Body", card, body, 36, Cream, TextAlignmentOptions.Center, bodyFont);
-        Box(t.rectTransform, 0, 30, 1120, 400);
-        t.enableAutoSizing = true; t.fontSizeMin = 22; t.fontSizeMax = 36; t.lineSpacing = 4;
+        Box(t.rectTransform, 0, 22, 1160, 470);
+        t.enableAutoSizing = true; t.fontSizeMin = 28; t.fontSizeMax = 46; t.lineSpacing = -8;
         var b = Btn(card, button, new Vector2(0, -268), new Vector2(460, 96), btnAmber, Ink);
-        b.onClick.AddListener(() => { Play(clickClip); Destroy(overlay); overlay = null; busy = false; onClick?.Invoke(); });
+        b.onClick.AddListener(() => { Play(clickClip); Destroy(overlay); overlay = null; onClick?.Invoke(); });
+    }
+
+#if UNITY_EDITOR
+    // StoryQA plays the game with these: one correct step at a time (tutorial, cards, quiz)
+    public int TestLoseStudent = -1;
+    public int StudentsLost => lost.Count;
+    public int StudentsStarted => student + 1;
+    public bool OnQuiz => quizOpen;
+    public bool InTutorial => tutorial != null;
+    // which screen is showing now (one screenshot each); "" = nothing new to look at
+    public string TestScreen
+    {
+        get
+        {
+            if (quizOpen) return "quiz";
+            if (tutorial != null) return tipBox == null ? "" : tipBox.GetComponentsInChildren<TextMeshProUGUI>()[1].text.ToLower().Replace(" ", "_").Replace("?", "").Replace("!", "");
+            if (overlay != null) return "card_" + overlay.GetComponentInChildren<TextMeshProUGUI>().text.ToLower().Replace(" ", "_").Replace("!", "").Replace("'", "");
+            return playing && inZone != null ? "student_" + (student + 1) + "_" + Filled + "_filled" : "";
+        }
+    }
+    public bool TestStep()
+    {
+        if (quizOpen)
+        {
+            var q = Questions[lastQuestion];
+            foreach (var b in overlay.GetComponentsInChildren<Button>())
+                if ((b.name == "Finish  >" || b.name.EndsWith(".  " + q.options[q.correct])) && b.interactable) { b.onClick.Invoke(); return true; }
+            return false;
+        }
+        if (tutorial != null)
+        {
+            if (practiceWant >= 0) { Decide(practiceWant == 1); return true; }
+            if (tipBox != null) foreach (var b in tipBox.GetComponentsInChildren<Button>()) if (b.name == "Next  >") { b.onClick.Invoke(); return true; }
+            return false;
+        }
+        if (overlay != null) { overlay.GetComponentInChildren<Button>().onClick.Invoke(); return true; }
+        if (!playing || inZone == null) return false;
+        Decide(Fits(inZone.card) != TestLoseStudent.Equals(student));      // picks wrong on purpose for the student the test wants to lose
+        return true;
+    }
+#endif
+
+    Image Pic(string name, Transform parent, float x, float y, float size, Sprite sprite)
+    {
+        var i = R(name, parent, C, C, new Vector2(x, y), new Vector2(size, size)).gameObject.AddComponent<Image>();
+        i.sprite = sprite; i.preserveAspect = true; i.raycastTarget = false;
+        return i;
     }
 
     // ---------------- helpers ----------------
@@ -850,7 +971,7 @@ public class AlgorithmChef : MonoBehaviour
         var cb = b.colors; cb.highlightedColor = new Color(1, 1, 1, 0.92f); cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f); b.colors = cb;
         var t = T("Label", r, label, 32, fg, TextAlignmentOptions.Center, headFont);
         OHPopup.Place(t.rectTransform, Vector2.zero, Vector2.one, new Vector2(20, 6), new Vector2(-20, -6));
-        t.enableAutoSizing = true; t.fontSizeMin = 18; t.fontSizeMax = 32;
+        t.enableAutoSizing = true; t.fontSizeMin = 13; t.fontSizeMax = 24; t.lineSpacing = 14;
         return b;
     }
 
@@ -888,9 +1009,9 @@ public class AlgorithmChef : MonoBehaviour
         rt.anchorMin = rt.anchorMax = C; rt.anchoredPosition = new Vector2(x, y); rt.sizeDelta = new Vector2(w, h);
     }
 
-    static TextMeshProUGUI T(string name, Transform parent, string s, float size, Color c, TextAlignmentOptions a, TMP_FontAsset f)
+    TextMeshProUGUI T(string name, Transform parent, string s, float size, Color c, TextAlignmentOptions a, TMP_FontAsset f)
     {
-        var t = OHPopup.Text(name, parent, s, size, c, a);
+        var t = OHPopup.Text(name, parent, Strong(s), size * (f == headFont ? 0.68f : 1.12f), c, a);   // the title font is much wider
         if (f != null) t.font = f;
         t.raycastTarget = false;
         return t;

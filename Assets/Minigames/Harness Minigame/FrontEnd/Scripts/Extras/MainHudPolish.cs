@@ -546,7 +546,7 @@ public class MainHudPolish : MonoBehaviour
         if (topBar == null) BindHUD();
 
         string scene = SceneManager.GetActiveScene().name;
-        bool inLLM = scene == "LLM_Minigame";
+        bool inLLM = scene == "LLM_Minigame" || scene == "AlgorithmChef";   // these have their own top bar
         bool homeOpen = FrontEndUI.Instance != null && FrontEndUI.Instance.frontEndRoot != null && FrontEndUI.Instance.frontEndRoot.activeInHierarchy;
         bool dialogueOpen = DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning;
         bool mapOpen = PauseMenu.MapOpen;
