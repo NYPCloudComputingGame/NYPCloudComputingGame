@@ -235,7 +235,7 @@ public static class OHContent
             details = "You'll learn: programming, web and mobile apps, databases, networking and cloud computing.\nGood for you if: you want a broad IT foundation and like building things.\nWhere it leads: software developer, cloud engineer, IT consultant.",
             more =
                 Sec("What you'll learn",
-                    "• Programming (several languages)\n• Web and mobile app development\n• Databases\n• Networking - the links that carry data between servers\n• Cloud computing - like the File Transfer quest") +
+                    "• Programming (several languages)\n• Web and mobile app development\n• Databases\n• Networking - keeping data safe on its way, like the VPC Firewall quest\n• Cloud computing") +
                 Sec("Projects you might do",
                     "Your own website and mobile app, a game, an app that saves data to the cloud, a small company network.") +
                 Sec("Certificates you can work towards",
@@ -427,7 +427,7 @@ public static class OHContent
     // ------------------------------------------------------------------ controls / goal
     public const string GoalTitle = "WELCOME TO THE NYP CLOUD!";
     public const string Controls =
-        "<b>Your goal:</b> the NYP Cloud has crashed! Finish the 3 quests to fill the <b>Cloud Network</b> bar and unlock your e-certificate. The Harness Game is a bonus.\n\n" +
+        "<b>Your goal:</b> the NYP Cloud has crashed! Finish the 4 quests to fill the <b>Cloud Network</b> bar and unlock the Hall of Fame.\n\n" +
         "<color=#F5C04A>WASD / Arrow keys</color>   walk\n" +
         "<color=#F5C04A>E</color>   talk to people, read boards, use doors\n" +
         "<color=#F5C04A>Space / E / click</color>   next line of a chat\n" +

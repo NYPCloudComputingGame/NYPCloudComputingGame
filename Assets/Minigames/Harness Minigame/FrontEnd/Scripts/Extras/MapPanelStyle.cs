@@ -259,7 +259,7 @@ public class MapPanelStyle : MonoBehaviour
         if (ScreenFader.IsTransitioning || CampusStoryDirector.IsOpeningCutsceneRunning) return;
         if (!CampusStoryDirector.IsFullTeleportUnlocked)      // story: meet Nimbus in the lobby before teleporting around
         {
-            OHPopup.Show("Locked", "Talk to Nimbus in the lobby first!", null, 0f, 0f, "OK", null, Amber);
+            OHPopup.Show("Locked", "Talk to Bez in the lobby first!", null, 0f, 0f, "OK", null, Amber);
             return;
         }
         int i = mm.ShownRoom;

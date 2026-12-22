@@ -186,7 +186,7 @@ public class GuidedTutorial : MonoBehaviour
                 break;
             case Step.Talk:
                 stepLabel.text = "TUTORIAL  2 / 4";
-                objective.text = "Follow the arrow to <color=#F5C04A>Nimbus</color>, our student guide, and press <color=#F5C04A>E</color> to talk";
+                objective.text = "Follow the arrow to <color=#F5C04A>Bez</color>, our student guide, and press <color=#F5C04A>E</color> to talk";
                 helpLabel.text = "Take me there";
                 break;
             case Step.Map:

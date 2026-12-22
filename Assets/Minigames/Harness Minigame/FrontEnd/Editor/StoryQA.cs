@@ -127,13 +127,24 @@ static class StoryQA
         }
     }
 
+    // Nimbus is now Bez and Ray is now Wei Li: true when a player could still read an old name
+    static bool OldNameOnScreen()
+    {
+        bool bad = false;
+        foreach (var t in UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None))
+            if (t.isActiveAndEnabled && t.color.a > 0.05f && t.text != null && t.text.Contains("Nimbus")) { Debug.LogWarning("[StoryQA] old name in text: " + t.name + " / " + t.transform.root.name); bad = true; }
+        foreach (var i in UnityEngine.Object.FindObjectsByType<Interactable>(FindObjectsSortMode.None))
+            if (i.Prompt != null && (i.Prompt.Contains("Nimbus") || i.Prompt.Contains("Ray ("))) { Debug.LogWarning("[StoryQA] old name in prompt: " + i.name); bad = true; }
+        return bad;
+    }
+
     // screenshot of the Game view into <project>/QA/<name>.png, to look at after the run
     static IEnumerator Snap(string name)
     {
         string dir = Path.Combine(Root, "QA");
         Directory.CreateDirectory(dir);
         yield return 0.35f;
-        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"), 2);
         yield return 0.35f;
     }
 
@@ -198,6 +209,7 @@ static class StoryQA
         Check(FrontEndUI.Instance != null && QuestManager.Instance != null, "home screen and quest manager loaded");
         if (FrontEndUI.Instance == null || QuestManager.Instance == null) yield break;
         AuditButtons("home screen");
+        yield return 3f; yield return Snap("menu");
 
         // ---- fresh guest ----
         AccountManager.LogOut();
@@ -242,7 +254,8 @@ static class StoryQA
             var before = Player != null ? Player.position : Vector3.zero;
             mm.ShowRoom(Mathf.Min(2, mm.allRooms.Count - 1)); yield return 0.5f;
             tpMethod?.Invoke(mps, null); yield return 0.8f;
-            Check(OHPopup.IsOpen && Player != null && (Player.position - before).sqrMagnitude < 1f, "map teleport says 'talk to Nimbus first' before meeting him");
+            Check(OHPopup.IsOpen && Player != null && (Player.position - before).sqrMagnitude < 1f, "map teleport says 'talk to Bez first' before meeting him");
+            Check(!OldNameOnScreen(), "no old character names on screen or in prompts");
             if (OHPopup.IsOpen) OHPopup.Current.Close(false);
             if (mm.MapOpen) mps.Close();
             yield return 0.5f;
@@ -321,7 +334,8 @@ static class StoryQA
         var mains = qm.quests.Where(q => q.type == QuestType.Main && !QuestManager.IsOptional(q)).ToList();
         Note("main quests: " + string.Join(", ", mains.Select(q => q.questName)));
         var harness = qm.quests.Find(q => q.questName == "Harness Game");
-        Check(harness != null && QuestManager.IsOptional(harness), "Harness Game is a bonus (not needed for 100%)");
+        bool bonus = harness != null && QuestManager.IsOptional(harness);
+        Note("Harness Game is " + (bonus ? "a bonus" : "required (4th quest)"));
         if (harness != null) Check(!qm.IsUnlocked(harness), "Harness locked until the other three are done");
         foreach (var q in mains.OrderBy(q => q.questName == "Harness Game" ? 1 : 0))
         {
@@ -341,6 +355,8 @@ static class StoryQA
             yield return 2f;
             AuditButtons(name);
             AuditText(name);
+            Check(!OldNameOnScreen(), name + ": no old character names");
+            yield return Snap("game_" + q.sceneName);
 
             // Algorithm Chef is really played: 4 students, 3 matches each, then the quiz (its Finish button ends the quest)
             var chef = UnityEngine.Object.FindFirstObjectByType<AlgorithmChef>();
@@ -372,8 +388,8 @@ static class StoryQA
             while (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning && EditorApplication.timeSinceStartup - e0 < 60)
             { if (!DialogueManager.Instance.IsCutsceneEventRunning) DialogueManager.Instance.AdvanceDialogue(); yield return 0.3f; }
             for (int i = 0; i < 20 && !OHPopup.IsOpen; i++) yield return 0.25f;
-            // bonus: Nimbus offers the Harness Game first
-            Check(OHPopup.IsOpen && OHPopup.Current.gameObject.name.Contains("BONUS"), "Nimbus offers the bonus Harness Game",
+            // bonus: Nimbus offers the Harness Game first (only when it is optional)
+            if (bonus) Check(OHPopup.IsOpen && OHPopup.Current.gameObject.name.Contains("BONUS"), "Nimbus offers the bonus Harness Game",
                   OHPopup.IsOpen ? OHPopup.Current.gameObject.name : "no card");
             if (OHPopup.IsOpen && OHPopup.Current.gameObject.name.Contains("BONUS") && harness != null)
             {
@@ -404,7 +420,7 @@ static class StoryQA
 
         // ---- refresh / reload keeps progress ----
         qm.LoadProgress("guest");
-        Check(mains.All(q => qm.IsCompleted(q.questName)) && qm.IsCompleted("Harness Game"), "reload keeps all quests (3 + bonus)");
+        Check(mains.All(q => qm.IsCompleted(q.questName)) && qm.IsCompleted("Harness Game"), "reload keeps all quests");
 
         // ---- New Visitor wipes it ----
         var pm = UnityEngine.Object.FindFirstObjectByType<PauseMenu>(FindObjectsInactive.Include);

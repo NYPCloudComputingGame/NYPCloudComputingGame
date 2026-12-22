@@ -82,7 +82,7 @@ public partial class FrontEndUI
         {
             title = "ALGORITHM CHEF",
             station = "Ada's Coding Kitchen",
-            description = "Match cloud and IT concepts quickly to keep Ada's Open House kitchen orders flowing.",
+            description = "Each student wants 3 skills. Recommend the cards that match and reject the rest, even IT ones.",
             sceneName = "AlgorithmChef",
             previewPath = "MainMenu/Previews/preview_chef",
             accent = new Color32(255, 162, 114, 255)

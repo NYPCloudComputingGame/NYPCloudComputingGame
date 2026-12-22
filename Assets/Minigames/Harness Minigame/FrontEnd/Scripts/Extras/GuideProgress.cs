@@ -9,13 +9,13 @@ using UnityEngine;
 [RequireComponent(typeof(DialogueTrigger))]
 public class GuideProgress : MonoBehaviour
 {
-    public string speaker = "Nimbus";
+    public string speaker = "Bez";
 
     // quest name -> what visitors see when it's fixed (used in the progress line)
     static readonly (string quest, string label)[] Services =
     {
-        ("Wire Game", "the booth screens (Wire Game)"),
-        ("Download/Upload Game", "the showcase video (File Transfer)"),
+        ("Wire Game", "the booth screens (Algorithm Chef)"),
+        ("Download/Upload Game", "the showcase video (VPC Firewall)"),
         ("LLM Game", "BYTE the AI guide (LLM Game)"),
         ("Harness Game", "the booth website (Harness Game)"),
     };
@@ -27,6 +27,7 @@ public class GuideProgress : MonoBehaviour
 
     void Awake()
     {
+        if (speaker == "Nimbus") speaker = "Bez";      // the scene still has his old name saved
         trigger = GetComponent<DialogueTrigger>();
         if (linesField == null)
             linesField = typeof(DialogueTrigger).GetField("dialogueLines", BindingFlags.NonPublic | BindingFlags.Instance);

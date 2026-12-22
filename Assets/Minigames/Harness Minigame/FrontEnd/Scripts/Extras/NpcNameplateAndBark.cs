@@ -82,6 +82,7 @@ public class NpcNameplateAndBark : MonoBehaviour
         if (parentObjName == "NPC - Lobby Guide") return "Bez";
 
         if (string.IsNullOrEmpty(rawText)) return "";
+        if (rawText.Trim() == "Nimbus") return "Bez";      // the Winner Room one
         int paren = rawText.IndexOf('(');
         if (paren > 0) return rawText.Substring(0, paren).Trim();
         return rawText.Trim();
