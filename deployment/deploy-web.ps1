@@ -60,7 +60,7 @@ if (-not $SkipStoryTest) {
     if ($first -notmatch 'PASSED \d+ ok, 0 failed') { throw "Story test has not passed: $first" }
     Write-Host "   $first"
 }
-if ($Build) { Step 'Web build'; Request 'WebBuild' 'demo' 'SUCCEEDED|FAILED' 30 }
+if ($Build) { Step 'Web build'; Request 'WebBuild' 'official' 'SUCCEEDED|FAILED' 30 }
 
 Step 'Checking the build'
 $f = Join-Path $project 'WebBuild.status'

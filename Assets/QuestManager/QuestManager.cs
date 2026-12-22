@@ -37,8 +37,9 @@ public class QuestManager : MonoBehaviour
     // The CloudNetworkMeter (progress bar)
     public CloudNetworkMeter meter;
 
-    // all four quests including harness game are required to reach 100 percent and unlock hall of fame
-    public static readonly string[] OptionalQuests = { };
+    // bonus quests by name: not needed for 100% or to finish the game.
+    // the first 3 quests = 100%, then Bez offers the Harness Game as a bonus
+    public static readonly string[] OptionalQuests = { "Harness Game" };
     public static bool IsOptional(Quest q) => q != null && (q.optional || System.Array.IndexOf(OptionalQuests, q.questName) >= 0);
     public bool IsOptional(string questName) => IsOptional(quests.Find(x => x.questName == questName));
 
@@ -61,13 +62,13 @@ public class QuestManager : MonoBehaviour
         if (Instance != null && Instance != this) { enabled = false; return; }   // duplicate copy is removed by PersistentRoot
         Instance = this;
 
-        // wire game opens algorithm chef and harness game is required as the final 25 percent quest
+        // wire game opens algorithm chef and harness game is a bonus that opens after the other three
         foreach (Quest q in quests)
         {
             if (q.questName == "Wire Game" && (string.IsNullOrEmpty(q.sceneName) || q.sceneName == "WireGame")) q.sceneName = "AlgorithmChef";
             if (q.questName == "Harness Game")
             {
-                q.optional = false;
+                q.optional = true;
                 q.unlockAfterOthers = true;
             }
         }
@@ -127,7 +128,7 @@ public class QuestManager : MonoBehaviour
 
     public bool IsUnlocked(string questName) => IsUnlocked(quests.Find(x => x.questName == questName));
 
-    // cloud network bar counts all four required quests including harness game at 25 percent each
+    // cloud network bar only counts the required quests, so the first 3 = 100% (harness is a bonus)
     public float Progress
     {
         get

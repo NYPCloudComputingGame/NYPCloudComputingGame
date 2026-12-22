@@ -11,7 +11,7 @@ public class WinnerPortal : MonoBehaviour
         if (!WinnerRoom.Unlocked)
         {
             OHPopup.Show("WINNER ROOM - LOCKED",
-                "Finish all 4 quests to restore the NYP Cloud and unlock the Winner Room.\n\nClick a quest on the left to jump to it.",
+                "Finish all 3 quests to restore the NYP Cloud and unlock the Winner Room.\n\nClick a quest on the left to jump to it.",
                 null, 0f, 0f, "OK");
             return;
         }

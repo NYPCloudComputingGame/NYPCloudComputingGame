@@ -4,7 +4,7 @@ using System.Reflection;
 using UnityEngine;
 
 // Nimbus follows the plot line: the full briefing before any quest is done, then a short
-// progress update ("2 of 4 fixed, still to go: ..."), and the Hall of Fame line once the cloud is back.
+// progress update ("2 of 3 fixed, still to go: ..."), and the Hall of Fame line once the cloud is back.
 // Added to the lobby Nimbus by Tools > Gameplay > Build Map Gameplay.
 [RequireComponent(typeof(DialogueTrigger))]
 public class GuideProgress : MonoBehaviour
@@ -38,7 +38,8 @@ public class GuideProgress : MonoBehaviour
     {
         var qm = QuestManager.Instance;
         if (qm == null || linesField == null || briefing == null) return;
-        var done = Services.Where(s => qm.quests.Exists(q => q.questName == s.quest && q.completed)).ToList();
+        var needed = Services.Where(s => !qm.IsOptional(s.quest)).ToList();      // the bonus Harness Game isn't counted
+        var done = needed.Where(s => qm.quests.Exists(q => q.questName == s.quest && q.completed)).ToList();
         string key = string.Join("|", done.Select(d => d.quest));
         if (key == lastKey) return;
         lastKey = key;
@@ -53,12 +54,12 @@ public class GuideProgress : MonoBehaviour
             };
         else
         {
-            var left = Services.Where(s => !done.Contains(s)).ToList();
+            var left = needed.Where(s => !done.Contains(s)).ToList();
             string todo = string.Join(", ", left.Take(left.Count - 1).Select(s => s.label));
             if (left.Count > 1) todo += " and " + left[left.Count - 1].label; else todo = left[0].label;
             lines = new List<DialogueLine>
             {
-                QuestNpcState.Line(speaker, "Nice, " + done.Count + " of 4 systems back! Check the Cloud Network bar at the top, still down: " + todo + "."),
+                QuestNpcState.Line(speaker, "Nice, " + done.Count + " of " + needed.Count + " systems back! Check the Cloud Network bar at the top, still down: " + todo + "."),
             };
             bool harnessLeft = left.Exists(s => s.quest == "Harness Game");
             if (harnessLeft && left.Count == 1)

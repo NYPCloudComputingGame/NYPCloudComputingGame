@@ -427,7 +427,7 @@ public static class OHContent
     // ------------------------------------------------------------------ controls / goal
     public const string GoalTitle = "WELCOME TO THE NYP CLOUD!";
     public const string Controls =
-        "<b>Your goal:</b> the NYP Cloud has crashed! Finish the 4 quests to fill the <b>Cloud Network</b> bar and unlock the Hall of Fame.\n\n" +
+        "<b>Your goal:</b> the NYP Cloud has crashed! Finish the 3 quests to fill the <b>Cloud Network</b> bar and unlock the Hall of Fame.\n\n" +
         "<color=#F5C04A>WASD / Arrow keys</color>   walk\n" +
         "<color=#F5C04A>E</color>   talk to people, read boards, use doors\n" +
         "<color=#F5C04A>Space / E / click</color>   next line of a chat\n" +

@@ -127,6 +127,9 @@ static class StoryQA
         }
     }
 
+    static bool HomeShowsGuest() => UnityEngine.Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
+        .Any(t => t.isActiveAndEnabled && t.text != null && t.text.ToLower().Contains("as guest"));
+
     // Nimbus is now Bez and Ray is now Wei Li: true when a player could still read an old name
     static bool OldNameOnScreen()
     {
@@ -209,6 +212,8 @@ static class StoryQA
         Check(FrontEndUI.Instance != null && QuestManager.Instance != null, "home screen and quest manager loaded");
         if (FrontEndUI.Instance == null || QuestManager.Instance == null) yield break;
         AuditButtons("home screen");
+        Check(!BuildFlavor.AllowGuest && !HomeShowsGuest(), "home screen has no 'Play as guest'");
+        Check(QuestManager.Instance.IsOptional("Harness Game"), "Harness Game is optional");
         yield return 3f; yield return Snap("menu");
 
         // ---- fresh guest ----
@@ -404,6 +409,7 @@ static class StoryQA
                 Check(SceneManager.GetActiveScene().name == harness.sceneName, "bonus: Harness minigame loads");
                 yield return 2f;
                 AuditButtons("Harness Game");
+                Check(EndGameFlow.WaitingForNimbus, "bonus: Bez still waits if they walk away");
                 QuestNavigator.FinishQuest("Harness Game");
                 for (int i = 0; i < 80 && SceneManager.GetActiveScene().name != nav.mapSceneName; i++) yield return 0.25f;
                 yield return 2f;

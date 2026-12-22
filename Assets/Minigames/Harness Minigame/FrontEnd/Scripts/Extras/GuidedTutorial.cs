@@ -97,7 +97,7 @@ public class GuidedTutorial : MonoBehaviour
         bool go = false;
         OHPopup.Show("WELCOME TO THE NYP CLOUD!",
             "Oh no - a Traffic Storm of Open House visitors crashed the <b>NYP Cloud</b>!\n\n" +
-            "Finish the <color=#F5C04A>4 quests</color> to fill the <color=#F5C04A>Cloud Network bar</color> (top of the screen) and get it back online.\n\n" +
+            "Finish the <color=#F5C04A>3 quests</color> to fill the <color=#F5C04A>Cloud Network bar</color> (top of the screen) and get it back online.\n\n" +
             "First, a <b>30-second tutorial</b> so you know how to play.",
             null, 1.5f, 0f, "Start tutorial", () => go = true);
         while (!go) { if (!Running) yield break; yield return null; }

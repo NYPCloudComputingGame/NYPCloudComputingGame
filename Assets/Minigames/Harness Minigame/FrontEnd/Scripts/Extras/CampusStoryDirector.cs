@@ -850,7 +850,7 @@ public class CampusStoryDirector : MonoBehaviour
         {
             QuestNpcState.Line("Bez", "Oh, it is you from the hallway! Sorry about panicking earlier, I am Bez from the Cloud Computing Club."),
             QuestNpcState.Line("Bez", "Wait... you actually know a bit about computers and want to help us fix the showcase?"),
-            QuestNpcState.Line("Bez", "Seriously?! You are a lifesaver. Four stations are down across Level 3 — help Ada, Denni, and Wei Li first, then Pixel can rebuild our booth website."),
+            QuestNpcState.Line("Bez", "Seriously?! You are a lifesaver. Three stations are down across Level 3 — help Ada, Denni, and Wei Li. Pixel has a bonus job for you after that!"),
             QuestNpcState.Line("Bez", "Bring the NYP Cloud Network back to 100 percent and you will unlock the Hall of Fame plus your Open House e-certificate!"),
             QuestNpcState.Line("Bez", "I unlocked the top-left Quest and Teleport menu so you can jump straight to each room. Look out for notes and clues around the labs too!")
         };
@@ -862,7 +862,7 @@ public class CampusStoryDirector : MonoBehaviour
         return new List<DialogueLine>
         {
             QuestNpcState.Line("Bez", "Wait... hold on. Look at the Cloud Network bar — everything is actually back at 100 percent?!"),
-            QuestNpcState.Line("Bez", "Algorithm Chef, Denni's showcase network, BYTE, and Pixel's booth website are all running cleanly right before the crowds hit!"),
+            QuestNpcState.Line("Bez", "Algorithm Chef, Denni's showcase network, and BYTE are all running cleanly right before the crowds hit!"),
             QuestNpcState.Line("Bez", "I cannot believe you pulled that off. I think I might actually get to take a nap after Open House."),
             QuestNpcState.Line("Bez", "Seriously, thank you so much for saving our showcase today. You definitely belong in NYP SIT!")
         };
@@ -879,7 +879,7 @@ public class CampusStoryDirector : MonoBehaviour
         return new List<DialogueLine>
         {
             QuestNpcState.Line("Bez", "Still catching my breath here! Open the top-left Quest menu to jump straight to any broken station."),
-            QuestNpcState.Line("Bez", "Help Ada, Denni, and Wei Li get their stations back up first — once those three are green, Pixel's booth website unlocks!")
+            QuestNpcState.Line("Bez", "Help Ada, Denni, and Wei Li get their stations back up first — once those three are green, Pixel's bonus game unlocks!")
         };
     }
 

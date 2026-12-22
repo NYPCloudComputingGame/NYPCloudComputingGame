@@ -652,7 +652,7 @@ public partial class FrontEndUI
             // warn player that quick play runs as guest and does not save account progress
             OHPopup.Ask(
                 "ARE YOU SURE?",
-                "Play " + g.title + " in Quick Play mode?\n\nYou will play as a Guest and progress here will not count toward your account.",
+                "Play " + g.title + " in Quick Play mode?\n\nThis is just for fun: progress here will not count toward your account.",
                 "Play now",
                 "Cancel",
                 () => LaunchQuickPlayMinigame(g.sceneName, g.title),

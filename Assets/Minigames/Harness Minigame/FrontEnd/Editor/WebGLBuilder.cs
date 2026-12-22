@@ -8,7 +8,7 @@ using UnityEngine;
 //  - Menu: Tools > Build > WebGL (for GitHub Pages)
 //  - Or drop a file called "WebBuild.request" in the project folder; the open editor picks it up.
 //    Empty file = OFFICIAL build (login required, no guest, no phone controls).
-//    File containing "demo" = DEMO build (guest + phone controls, for Denni's GitHub Pages site). See BuildFlavor.cs.
+//    File containing "demo" = DEMO build (testing only). See BuildFlavor.cs.
 // Progress / result is written to <project>/WebBuild.status. The WebBuild/.git folder is kept between builds.
 [InitializeOnLoad]
 public static class WebGLBuilder
@@ -38,7 +38,7 @@ public static class WebGLBuilder
     [MenuItem("Tools/Build/WebGL OFFICIAL (login required)")]
     public static void Build() => DoBuild(false);
 
-    [MenuItem("Tools/Build/WebGL DEMO (guest + phone controls)")]
+    [MenuItem("Tools/Build/WebGL DEMO (testing)")]
     public static void BuildDemo() => DoBuild(true);
 
     static void DoBuild(bool demo)
