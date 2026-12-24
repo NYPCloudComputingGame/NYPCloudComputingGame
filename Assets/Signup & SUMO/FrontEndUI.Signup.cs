@@ -126,14 +126,16 @@ public partial class FrontEndUI
         string name = signupName.text.Trim(), email = signupEmail.text.Trim();
         string password = signupPassword != null ? signupPassword.text : "";
         string phone = signupPhone != null ? AccountManager.CleanPhone(signupPhone.text) : "";
-        if (name.Length == 0 && email.Length == 0 && string.IsNullOrEmpty(password))
-        { signupError.text = "Please fill in your name, email and password (*)."; Focus(signupName); return; }
+        bool noPhone = signupPhone != null && string.IsNullOrWhiteSpace(signupPhone.text);
+        if (name.Length == 0 && email.Length == 0 && noPhone && string.IsNullOrEmpty(password))
+        { signupError.text = "Please fill in every box marked with *."; Focus(signupName); return; }
         if (name.Length == 0) { signupError.text = "Please enter your name."; Focus(signupName); return; }
         if (email.Length == 0) { signupError.text = "Please enter your email."; Focus(signupEmail); return; }
         if (!AccountManager.ValidEmail(email)) { signupError.text = "Please enter a valid email."; Focus(signupEmail); return; }
+        if (noPhone) { signupError.text = "Please enter your phone number."; Focus(signupPhone); return; }
+        if (phone == null) { signupError.text = "That phone number doesn't look right (e.g. 9123 4567)."; Focus(signupPhone); return; }
         var pwErr = AccountManager.CheckPassword(password);
         if (pwErr != null) { signupError.text = pwErr; Focus(signupPassword); return; }
-        if (phone == null) { signupError.text = "That phone number doesn't look right (e.g. 9123 4567) - or leave it empty."; Focus(signupPhone); return; }
 
         if (Fb == null)                         // no Firebase set up yet: device only
         {

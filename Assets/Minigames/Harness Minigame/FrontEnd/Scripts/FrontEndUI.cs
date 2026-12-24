@@ -93,7 +93,7 @@ public partial class FrontEndUI : MonoBehaviour
         // phone number: between the email and the password box
         if (signupPhone == null && signupEmail != null)
         {
-            signupPhone = AddPasswordBelow(signupEmail, "Phone number (optional)", "e.g. 9123 4567", "Phone");
+            signupPhone = AddPasswordBelow(signupEmail, "Phone number *", "e.g. 9123 4567", "Phone");
             signupPhone.contentType = TMP_InputField.ContentType.Standard;
             signupPhone.inputType = TMP_InputField.InputType.Standard;
             signupPhone.keyboardType = TouchScreenKeyboardType.PhonePad;
@@ -108,7 +108,7 @@ public partial class FrontEndUI : MonoBehaviour
             {
                 f.transform.parent.gameObject.AddComponent<FitToScreen>();
             }
-        // name, email and password must be filled in: star their labels
+        // name, email, phone and password must be filled in: star their labels
         if (signupEmail != null)
             foreach (var t in signupEmail.transform.parent.GetComponentsInChildren<TMP_Text>(true))
             {
@@ -366,8 +366,8 @@ public partial class FrontEndUI : MonoBehaviour
         QuestNavigator.ClearMainMenuQuickPlay();
         SetCloudBarHiddenForQuickPlay(false);
         startedThisSession = true;
-        // quick fade from the home screen into the game
-        if (ScreenFader.Instance != null && frontEndRoot.activeSelf) ScreenFader.Instance.Cover(HideFrontEnd);
+        // about a second: slow enough to feel like entering the game, not long enough to wait for
+        if (ScreenFader.Instance != null && frontEndRoot.activeSelf) ScreenFader.Instance.Cover(HideFrontEnd, 0.42f, 0.10f, 0.46f);
         else HideFrontEnd();
         if (playerNameText) playerNameText.text = AccountManager.LoggedIn ? AccountManager.DisplayName : "Guest";
         if (QuestManager.Instance != null)

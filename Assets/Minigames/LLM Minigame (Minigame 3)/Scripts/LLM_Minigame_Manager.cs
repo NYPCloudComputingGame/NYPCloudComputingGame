@@ -59,12 +59,14 @@ public class LLM_Minigame_Manager : MonoBehaviour
     private bool isReviewOpen = false;
 
     private bool isFirstBoot = true;
+    private bool phoneModeChosen;          // picked on the first screen; restarting keeps it
     private bool deadEndIgnoredThisSession = false;
     private bool receivedStreamedDialogue = false;
 
     private void Start()
     {
         isFirstBoot = true;
+        phoneModeChosen = LLM_Minigame_MobileLayout.IsMobileMode;
         uiController.Setup(
             OnPlayerSubmittedAnswer,
             OnRestartConfirmed,
@@ -106,19 +108,38 @@ public class LLM_Minigame_Manager : MonoBehaviour
         if (isFirstBoot)
         {
             string helpBody = LLM_Minigame_MobileLayout.IsMobileMode
-                ? "BYTE crashed inside the Server Room. Convince <b>Mr. Tan</b> to let you reboot him by filling the <color=#3DDC97>TRUST meter</color> to 100%.\n\n• Tap quick replies on the <color=#F5C04A>Phone</color> or tap <color=#F5C04A>TYPE</color> to write your own reply."
-                : "BYTE crashed inside the Server Room. Convince <b>Mr. Tan</b> to let you reboot him by filling the <color=#3DDC97>TRUST meter</color> to 100%.\n\n• Type on the <color=#F5C04A>Clipboard</color>, or press <color=#F5C04A>Tab</color> for Phone quick replies.\n• Click or press <color=#F5C04A>Space</color> to skip typing.";
+                ? "BYTE crashed inside the Server Room. Convince <b>Mr. Tan</b> to let you reboot him by filling the <color=#3DDC97>TRUST meter</color> to 100%.\n\n• Clear, honest reasons raise it. Made-up stories drop it."
+                : "BYTE crashed inside the Server Room. Convince <b>Mr. Tan</b> to let you reboot him by filling the <color=#3DDC97>TRUST meter</color> to 100%.\n\n• Clear, honest reasons raise it. Made-up stories drop it.\n• Click or press <color=#F5C04A>Space</color> to skip typing.";
 
             OHPopup.Show(
                 "HOW TO PLAY",
                 helpBody,
-                null, 0f, 0f, "Start", BeginIntroWarning
+                null, 0f, 0f, "Next", AskReplyMode
             );
         }
         else
         {
             BeginIntroWarning();
         }
+    }
+
+    // PHONE MODE = tap a ready-made reply, CLIPBOARD MODE = type your own. Either can be switched later with the top right button
+    private void AskReplyMode()
+    {
+        OHPopup.Ask(
+            "HOW DO YOU WANT TO REPLY?",
+            "<color=#F5C04A><b>PHONE MODE</b></color>\nTap one of 3 ready-made replies. Quick and easy.\n\n" +
+            "<color=#F5C04A><b>CLIPBOARD MODE</b></color>\nType your own words, like chatting with a real AI.",
+            "Clipboard Mode", "Phone Mode",
+            () => ChooseReplyMode(false), () => ChooseReplyMode(true));
+    }
+
+    private void ChooseReplyMode(bool phone)
+    {
+        phoneModeChosen = phone;
+        uiController.SendPresetsDirectly = phone;
+        propController.SetupInitialState(phone);
+        BeginIntroWarning();
     }
 
     private void BeginIntroWarning()
@@ -151,7 +172,8 @@ public class LLM_Minigame_Manager : MonoBehaviour
         if (playerBubble != null) playerBubble.SnapClosed();
 
         characterView.ResetCharacter("Neutral");
-        propController.SetupInitialState(LLM_Minigame_MobileLayout.IsMobileMode);
+        uiController.SendPresetsDirectly = phoneModeChosen;
+        propController.SetupInitialState(phoneModeChosen);
         focusController.SnapToNPCFocus();
     }
 
@@ -263,6 +285,8 @@ public class LLM_Minigame_Manager : MonoBehaviour
             if (propController != null && propController.IsClipboardActive())
             {
                 propController.SetupInitialState(true);
+                OHPopup.Show("PHONE MODE", "The AI can't be reached right now, so typing is switched off.\n\nPick a reply on the <color=#F5C04A>Phone</color> instead. You can still win!",
+                    null, 0f, 6f, "OK");
             }
         }
 

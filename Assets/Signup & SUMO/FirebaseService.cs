@@ -71,11 +71,16 @@ public class FirebaseService : MonoBehaviour
                       "\"phone\":{\"stringValue\":" + Json(phone) + "}," +
                       "\"updatedAt\":{\"timestampValue\":\"" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ") + "\"}" +
                       "}}";
-        using (var req = Request(url, "POST", body))
+        // the player is already in the game by now, so a bad connection gets two more tries quietly
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            yield return req.SendWebRequest();
-            if (req.result != UnityWebRequest.Result.Success && req.responseCode != 409)
-                Debug.LogWarning("[Firebase] Couldn't save the phone number (publish the new Firestore rules: contacts): " + NetError(req));
+            if (attempt > 0) yield return new WaitForSecondsRealtime(4f * attempt);
+            using (var req = Request(url, "POST", body))
+            {
+                yield return req.SendWebRequest();
+                if (req.result == UnityWebRequest.Result.Success || req.responseCode == 409) yield break;
+                Debug.LogWarning("[Firebase] Couldn't save the phone number (try " + (attempt + 1) + " of 3): " + NetError(req));
+            }
         }
     }
 

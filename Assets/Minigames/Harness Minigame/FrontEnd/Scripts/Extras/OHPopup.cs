@@ -90,6 +90,11 @@ public class OHPopup : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
         scaler.matchWidthOrHeight = 0.5f;
+        if (BuildFlavor.PhoneControls)       // phones: the card fills most of the screen, so its text is readable
+        {
+            scaler.referenceResolution = details != null ? new Vector2(1600, 980) : new Vector2(1320, 742);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        }
         EnsureEventSystem();
 
         var p = go.AddComponent<OHPopup>();

@@ -15,6 +15,7 @@ public class CampusStoryDirector : MonoBehaviour
     static bool playedCorridorTip;
     static bool playedIntersectionCutscene;
     static bool talkedToLobbyNimbus;
+    const float AfterOpeningPause = 0.9f;
     static bool playedHarnessUnlockLine;
     static bool appliedNimbusEnding;
     static string storyPlayerId;      // who the flags above belong to (a different login starts their own story)
@@ -471,6 +472,12 @@ public class CampusStoryDirector : MonoBehaviour
 
         while (!finished)
             yield return null;
+
+        // a moment to breathe after the last line before the player is in control
+        var pm = playerGo != null ? playerGo.GetComponent<PlayerMovement>() : null;
+        if (pm != null) pm.SetMovementBlocked(true);
+        yield return new WaitForSecondsRealtime(AfterOpeningPause);
+        if (pm != null) pm.SetMovementBlocked(false);
 
         CleanupTempActors();
         IsOpeningCutsceneRunning = false;

@@ -144,15 +144,16 @@ public class ScreenFader : MonoBehaviour
     string queuedSceneText;
 
     // ---------------- cover / uncover without loading (e.g. home screen -> game) ----------------
-    public void Cover(Action whileCovered)
+    // closeSeconds / holdSeconds / openSeconds: the default is a quick wipe; entering the game uses a slower one
+    public void Cover(Action whileCovered, float closeSeconds = 0.24f, float holdSeconds = 0f, float openSeconds = 0.28f)
     {
         if (group == null) { whileCovered?.Invoke(); return; }
         if (Busy) { whileCovered?.Invoke(); return; }
         Busy = true;
-        StartCoroutine(CoverRoutine(whileCovered));
+        StartCoroutine(CoverRoutine(whileCovered, closeSeconds, holdSeconds, openSeconds));
     }
 
-    IEnumerator CoverRoutine(Action whileCovered)
+    IEnumerator CoverRoutine(Action whileCovered, float closeSeconds, float holdSeconds, float openSeconds)
     {
         Busy = true;
         coverActive = true;
@@ -160,9 +161,10 @@ public class ScreenFader : MonoBehaviour
         queuedSceneText = null;
         Show(skyStyle: false, null, WipeStyle.SkipShutters);
         GameAudio.PlayTransitionIn();
-        yield return Fade(0, 1, 0.24f);
+        yield return Fade(0, 1, closeSeconds);
         whileCovered?.Invoke();
         yield return null;
+        for (float t = 0f; t < holdSeconds; t += Mathf.Min(Time.unscaledDeltaTime, 0.033f)) yield return null;
         coverActive = false;
 
         // if skipping dialogue triggered a minigame scene load keep the wipe closed and load right away
@@ -176,7 +178,7 @@ public class ScreenFader : MonoBehaviour
             yield break;
         }
 
-        yield return Fade(1, 0, 0.28f);
+        yield return Fade(1, 0, openSeconds);
         Hide();
         Busy = false;
     }

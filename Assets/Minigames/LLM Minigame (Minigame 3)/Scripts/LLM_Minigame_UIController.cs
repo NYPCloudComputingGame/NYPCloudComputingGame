@@ -82,6 +82,9 @@ public class LLM_Minigame_UIController : MonoBehaviour
     public TMP_FontAsset DialogueFont => dialogueText != null ? dialogueText.font : null;
     public bool SuppressHotkeyPrompt { get; set; }
 
+    // the player chose Phone Mode at the start (the button that switches to the clipboard still works)
+    public bool SendPresetsDirectly { get; set; }
+
     public void SetPhoneOnlyMode(bool enabled)
     {
         phoneOnlyMode = enabled;
@@ -484,8 +487,8 @@ public class LLM_Minigame_UIController : MonoBehaviour
         if (currentPresets != null && index < currentPresets.Length)
         {
             string fullSentence = currentPresets[index].fullDialogue;
-            // in offline phone mcq mode submit the picked reply directly without switching to clipboard
-            if (phoneOnlyMode)
+            // offline phone mcq mode, or the player chose phone mode: send the picked reply directly, no clipboard
+            if (phoneOnlyMode || SendPresetsDirectly)
             {
                 hasPastAnswer = true;
                 DeactivateInputField();
@@ -600,6 +603,14 @@ public class LLM_Minigame_UIController : MonoBehaviour
             if (presets != null && i < presets.Length)
             {
                 presetButtonTexts[i].text = presets[i].summaryText;
+                if (LLM_Minigame_MobileLayout.IsMobileMode && !presetButtonTexts[i].enableAutoSizing)
+                {
+                    // the replies are tiny on a real phone: grow them to fill their button
+                    float size = presetButtonTexts[i].fontSize;
+                    presetButtonTexts[i].enableAutoSizing = true;
+                    presetButtonTexts[i].fontSizeMin = size * 0.9f;
+                    presetButtonTexts[i].fontSizeMax = size * 1.9f;
+                }
             }
         }
     }

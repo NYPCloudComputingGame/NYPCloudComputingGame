@@ -282,8 +282,9 @@ public class DialogueManager : MonoBehaviour
         {
             sentenceTextRect = cinematicSentenceText.rectTransform;
             cinematicSentenceText.enableAutoSizing = true;
-            cinematicSentenceText.fontSizeMin = 24f;
-            cinematicSentenceText.fontSizeMax = 34f;
+            bool phone = BuildFlavor.PhoneControls;      // bigger on phones, still shrinks to fit long lines
+            cinematicSentenceText.fontSizeMin = phone ? 28f : 24f;
+            cinematicSentenceText.fontSizeMax = phone ? 46f : 34f;
         }
     }
 
