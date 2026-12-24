@@ -11,7 +11,7 @@ using TMPro;
 //   normal  = available        -> click tracks it: a path on the floor leads you there (click again to stop)
 //   done    = completed (blue, crossed out)
 //   locked  = greyed out until the other quests are done (e.g. Harness)
-// In the Hall of Fame (final minutes) the list shows the 5 SIT courses instead: click one to jump
+// In the Hall of Fame (final minutes) the list shows the 4 School of IT diplomas instead: click one to jump
 // into that course's room and read its course card.
 // Lives under GameSystems, so it survives scene changes and always shows current progress.
 public class QuestPanelUI : MonoBehaviour
@@ -169,10 +169,10 @@ public class QuestPanelUI : MonoBehaviour
     // ---------------- Hall of Fame: course list ----------------
     void BuildCourses()
     {
-        for (int i = 0; i < OHContent.Courses.Length; i++)
+        for (int i = 0; i < CourseHall.Order.Length; i++)       // same order as the displays, left to right
         {
-            var c = OHContent.Courses[i];
-            int index = i;
+            int index = CourseHall.Order[i];
+            var c = OHContent.Courses[index];
             var go = Instantiate(rowTemplate, rowContainer);
             go.name = "Course_" + c.code;
             var rt = (RectTransform)go.transform;
@@ -206,7 +206,7 @@ public class QuestPanelUI : MonoBehaviour
         {
             SetCollapsed(false, false);
             MatchSize(courseLabels, 20f, 28f);
-            if (QuestNavigator.Instance != null) QuestNavigator.Instance.ShowBanner("Pick a course on the left to visit its room!");
+            if (QuestNavigator.Instance != null) QuestNavigator.Instance.ShowBanner("Pick a course on the left to visit its display!");
         }
         else Refresh();
     }
@@ -234,23 +234,22 @@ public class QuestPanelUI : MonoBehaviour
         }
     }
 
-    // jump next to the course's student in its room, then open the course card
+    // jump next to the course's student at its display, then open its modules card
     void GoToCourse(int i)
     {
         var c = OHContent.Courses[i];
         var booth = GameObject.Find("Booth - " + c.name);
-        var prop = GameObject.Find("Course - " + c.code);
-        var at = booth != null ? booth : prop;
-        if (at == null) { if (QuestNavigator.Instance != null) QuestNavigator.Instance.ShowBanner(c.name + " - room not built yet"); return; }
+        var board = CourseHall.ModulesBoard(i);
+        var at = booth != null ? booth : board != null ? board.gameObject : null;
+        if (at == null) { if (QuestNavigator.Instance != null) QuestNavigator.Instance.ShowBanner(c.name + " - display not built yet"); return; }
         PlayerTeleport.To(at.transform.position + new Vector3(0, -1.2f, 0), c.name + " (" + c.code + ")", true);
-        var info = prop != null ? prop.GetComponent<InfoPoint>() : null;
-        if (info != null) StartCoroutine(OpenCardSoon(info));
+        if (board != null) StartCoroutine(OpenCardSoon(board));
     }
 
-    IEnumerator OpenCardSoon(InfoPoint info)
+    IEnumerator OpenCardSoon(Billboard board)
     {
         yield return new WaitForSecondsRealtime(1.1f);      // after the teleport wipe
-        if (info != null && !OHPopup.IsOpen) info.Open();
+        if (board != null && !OHPopup.IsOpen) board.Open();
     }
 
     static void AddTrigger(EventTrigger t, EventTriggerType type, UnityAction a)

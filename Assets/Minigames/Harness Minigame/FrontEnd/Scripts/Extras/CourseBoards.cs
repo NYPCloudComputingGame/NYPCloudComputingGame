@@ -31,6 +31,12 @@ public static class CourseBoards
 
     static void OnLoaded(Scene scene, LoadSceneMode mode)
     {
+        LobbyBoards();
+        CourseHall.Build();      // the Hall of Fame's course displays
+    }
+
+    static void LobbyBoards()
+    {
         Billboard computing = null, ai = null, cyber = null, google = null;
         foreach (var b in Object.FindObjectsByType<Billboard>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
@@ -60,7 +66,7 @@ public static class CourseBoards
             if (b != null) b.transform.position = start + Vector3.right * Gap * i++;
     }
 
-    static void Fill(Billboard b, int course, string poster)
+    public static void Fill(Billboard b, int course, string poster)
     {
         var c = OHContent.Courses[course];
         b.companyName = "Diploma in " + c.name + " (" + c.code + ")";

@@ -189,14 +189,26 @@ public static class OHContent
     // ------------------------------------------------------------------ Winner Room: NYP SIT courses
     // blurb   = the one-liner at the top of the card
     // details = short version (kept for anything that shows a small card)
-    // more    = the long, scrollable read in the Hall of Fame course rooms and info points (rich text, Sec(...) per section)
-    public struct Course { public string name, code, blurb, details, more; public Color color; }
+    // more    = the long, scrollable read on the Hall of Fame course boards and info points (rich text, Sec(...) per section)
+    // modulesIntro + modules = the MODULES screens in the Hall of Fame (4 main diplomas). Module names are from each course's page
+    //           on nyp.edu.sg (checked Dec 2026); the short explanations are ours. NYP updates these: re-check before Open House.
+    public struct Course { public string name, code, blurb, details, more, modulesIntro, modules; public Color color; }
 
     const string FurtherStudy = "Many poly grads go on to a degree at local universities such as NUS, NTU, SMU, SIT, SUTD or SUSS, often with module exemptions for related courses. Others start work straight away and study part-time later.";
 
     public static readonly Course[] Courses =
     {
         new Course { name = "Applied AI & Analytics", code = "C43", color = new Color32(80, 220, 140, 255),
+            modulesIntro = "This diploma is already specialised in AI, so there is no track to pick. These are the main Year 2 modules.",
+            modules =
+                Sec("Teach computers to learn",
+                    "• <b>Applied Machine Learning</b> - train models that predict and sort things\n• <b>Applied Deep Learning</b> - neural networks, the tech behind image and speech AI\n• <b>Predictive Analytics & Forecasting</b> - use past data to work out what is likely next") +
+                Sec("Handle big data",
+                    "• <b>Data Wrangling</b> - clean up messy data so it can be used\n• <b>Data Processing on Big Data</b> - work with data too big for one computer") +
+                Sec("Put AI to work",
+                    "• <b>Machine Learning Operations</b> - keep AI running and up to date after launch\n• <b>Full Stack Application Development</b> - build the app around the AI\n• <b>Responsible AI for Sustainability</b> - use AI fairly and safely") +
+                Sec("Projects",
+                    "• <b>AI Innovation with Deep Learning Project</b>\n• <b>AI Innovation with MLOps Project</b>"),
             blurb = "Teach computers to learn from data. Build AI models and turn data into smart decisions.",
             details = "You'll learn: programming, data analytics, machine learning and how to build AI apps.\nGood for you if: you like finding patterns, puzzles and making computers 'smart'.\nWhere it leads: AI developer, data analyst, data engineer.",
             more =
@@ -214,6 +226,18 @@ public static class OHContent
                     "You like puzzles and patterns, you're curious about how ChatGPT-style AI works, and you enjoy maths a little (or want to get better at it).") },
 
         new Course { name = "Business & Financial Technology", code = "C35", color = new Color32(255, 204, 64, 255),
+            modulesIntro = "This diploma already mixes tech and finance, so there is no track to pick. These are the main Year 2 modules.",
+            modules =
+                Sec("FinTech and blockchain",
+                    "• <b>Blockchain App Development</b> - build apps that run on a blockchain\n• <b>Blockchain Innovations in FinTech</b> - how blockchain is used in finance") +
+                Sec("Build business apps",
+                    "• <b>E-Business App Development</b> - online shops and services\n• <b>Low Code App Development for Business</b> - make useful apps fast, with little code") +
+                Sec("Money and finance",
+                    "• <b>Financial Accounting & Interpretation</b> - read a company's numbers\n• <b>Professional Practice in Finance</b> - how finance teams work\n• <b>Sustainable Finance</b> - money that supports greener choices\n• <b>Applied Economics for Business</b> - why prices and markets move") +
+                Sec("Run a business",
+                    "• <b>Digital Marketing</b> - reach customers online\n• <b>Technopreneurship</b> - turn a tech idea into a business") +
+                Sec("Projects",
+                    "• <b>Business Enterprise Application Project</b>\n• <b>Financial Innovation Project</b>"),
             blurb = "Where IT meets money: build the apps and systems behind banks, payments and digital business.",
             details = "You'll learn: programming, app development, digital payments, blockchain basics and the business side of tech.\nGood for you if: you like tech AND business, finance or starting your own thing.\nWhere it leads: fintech developer, business analyst, digital product roles.",
             more =
@@ -231,6 +255,18 @@ public static class OHContent
                     "You like tech AND business, money and how companies work, and you might want to start something of your own one day.") },
 
         new Course { name = "Computing", code = "C85", color = new Color32(64, 160, 255, 255),
+            modulesIntro = "In Year 2 you choose 1 of these 4 specialisations. Each one has its own 3 modules.",
+            modules =
+                Sec("1. AI Engineering & Operations",
+                    "• <b>Applied Deep Learning</b> - neural networks, the tech behind image and speech AI\n• <b>Data Ops</b> - keep clean data flowing to the AI\n• <b>Machine Learning Ops</b> - keep AI running and up to date after launch") +
+                Sec("2. Cloud & Platform Engineering",
+                    "• <b>Cloud Architecture</b> - plan how a cloud system fits together\n• <b>Cloud Native Development</b> - build apps made for the cloud\n• <b>Cloud Operations</b> - keep cloud systems online, like you did today") +
+                Sec("3. Cybersecurity",
+                    "• <b>Application Security & AI Resilience</b> - protect apps and AI from attacks\n• <b>Digital Forensics & Investigation</b> - find out what happened after a hack\n• <b>Offensive Security</b> - test systems the way a hacker would, with permission") +
+                Sec("4. Embodied AI (new)",
+                    "• <b>Embodied System Modelling, Perception & Simulation</b> - model and test robots in a virtual world\n• <b>Embodied Perception & World Models</b> - help a robot understand what is around it\n• <b>Policy Learning & Embodied Systems Deployment</b> - teach it what to do, then use it for real") +
+                Sec("Everyone also takes",
+                    "• <b>Agentic AI Engineering</b>\n• <b>AI-Native Application Development</b>\n• <b>Cloud Computing & Sustainable Operations</b>\n• <b>Software Engineering, Agile & DevOps</b>"),
             blurb = "Build software, apps and cloud systems. The all-round IT diploma (successor to Information Technology).",
             details = "You'll learn: programming, web and mobile apps, databases, networking and cloud computing.\nGood for you if: you want a broad IT foundation and like building things.\nWhere it leads: software developer, cloud engineer, IT consultant.",
             more =
@@ -248,6 +284,16 @@ public static class OHContent
                     "You like building things, you want a broad IT base before you specialise, and you enjoyed fixing the cloud today!") },
 
         new Course { name = "Cybersecurity & Digital Forensics", code = "C54", color = new Color32(255, 96, 96, 255),
+            modulesIntro = "This diploma is already specialised in security, so there is no track to pick. These are the main Year 2 modules.",
+            modules =
+                Sec("Attack and defend",
+                    "• <b>Cybersecurity Attack & Defence</b> - learn how attacks work and how to stop them\n• <b>Applications Security</b> - find and fix weak spots in apps\n• <b>Enterprise Network Security</b> - protect a whole company's network\n• <b>Operating Systems & Security</b> - lock down computers and servers\n• <b>Data Security</b> - keep private data private") +
+                Sec("Investigate",
+                    "• <b>Cyber Forensic Technologies & Process</b> - collect digital evidence properly\n• <b>Malware Analysis</b> - take apart harmful software to see what it does") +
+                Sec("Security with AI",
+                    "• <b>CyberOps & Intelligence with AI</b> - spot attacks as they happen\n• <b>Cyber Threat Hunting with AI</b> - look for hackers who are hiding") +
+                Sec("Project",
+                    "• <b>Applied AI for Cybersecurity Project</b>"),
             blurb = "Protect systems from hackers and investigate digital crimes.",
             details = "You'll learn: network and system security, ethical hacking, and digital forensics (finding evidence on devices).\nGood for you if: you like solving mysteries and keeping people safe.\nWhere it leads: security analyst, penetration tester, digital forensics investigator.",
             more =

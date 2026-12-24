@@ -17,7 +17,7 @@ public class WinnerRoomWelcome : MonoBehaviour
         shown = true;
         OHPopup.Show("YOU RESTORED THE NYP CLOUD!",
             "Amazing work - every cloud service is back online!\n\n" +
-            "Welcome to the <b>Hall of Fame</b>. The trophies are yours, and each doorway leads to a School of IT course.\n\n" +
+            "Welcome to the <b>Hall of Fame</b>. The trophies are yours. The four displays along the back wall are NYP's School of IT diplomas - check the <b>MODULES</b> screens to see what you could specialise in.\n\n" +
             (EndGameFlow.HallLocked ? "You have a few minutes to look around before the game resets for the next visitor." : "Have a look around!"),
             null, 2f, 0f, "Explore", null, new Color32(255, 204, 64, 255));
     }

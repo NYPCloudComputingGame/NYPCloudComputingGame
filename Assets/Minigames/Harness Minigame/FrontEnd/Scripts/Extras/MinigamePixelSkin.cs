@@ -81,6 +81,8 @@ public class MinigamePixelSkin : MonoBehaviour
         Vector2 size = rt.rect.size;
         if (size.x <= 1f || size.y <= 1f) return;          // not laid out yet: look again next pass
         done.Add(img.GetInstanceID());
+        if (img.name.StartsWith("SwatchRing_") && btnCream != null)       // bright frame round the picked colour
+        { img.sprite = btnCream; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1f; img.color = Color.white; return; }
         if (img.sprite != null && img.sprite.name != "UISprite" && img.sprite.name != "Background") return;   // real art / icons stay
         Color c = img.color;
         bool button = img.GetComponent<Button>() != null;
@@ -88,6 +90,15 @@ public class MinigamePixelSkin : MonoBehaviour
         if (button)
         {
             if (size.x < 70 || size.y < 34) return;                  // tiny round / icon buttons stay as they are
+            if (img.name.StartsWith("Swatch_") && btnCream != null)
+            {
+                // Harness "Pick a colour theme": these buttons ARE the colour, so keep it (pixel button tinted blue / purple / red / green)
+                img.sprite = btnCream;
+                img.type = Image.Type.Sliced;
+                img.pixelsPerUnitMultiplier = 1f;
+                img.color = c;
+                return;
+            }
             img.sprite = PickButton(c);
         }
         else

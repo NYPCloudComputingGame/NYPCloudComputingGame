@@ -409,6 +409,27 @@ static class StoryQA
                 Check(SceneManager.GetActiveScene().name == harness.sceneName, "bonus: Harness minigame loads");
                 yield return 2f;
                 AuditButtons("Harness Game");
+                var hm = UnityEngine.Object.FindFirstObjectByType<HarnessMinigame>();
+                if (hm != null)
+                {
+                    // tap through the intro chat first (the your-turn page is blocked while it talks)
+                    for (int i = 0; i < 60 && (hm.yourTurnError == null || !hm.yourTurnError.gameObject.activeInHierarchy); i++)
+                    {
+                        if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning) DialogueManager.Instance.AdvanceDialogue();
+                        else hm.GoToYourTurn();
+                        yield return 0.3f;
+                    }
+                    yield return 1.5f;
+                    for (int i = 0; i < 30 && DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning; i++)
+                    { DialogueManager.Instance.AdvanceDialogue(); yield return 0.3f; }
+                    yield return 0.6f;
+                    hm.SelectColour(3); yield return 0.6f;
+                    Check(hm.swatchRings[3] != null && hm.swatchRings[3].activeInHierarchy, "Harness: the picked colour is highlighted");
+                    var green = GameObject.Find("Swatch_Green");
+                    var gc = green != null ? green.GetComponent<UnityEngine.UI.Image>().color : Color.black;
+                    Check(gc.g > gc.r && gc.g > gc.b, "Harness: the Green button is green", gc.ToString());
+                    yield return Snap("harness-colours");
+                }
                 Check(EndGameFlow.WaitingForNimbus, "bonus: Bez still waits if they walk away");
                 QuestNavigator.FinishQuest("Harness Game");
                 for (int i = 0; i < 80 && SceneManager.GetActiveScene().name != nav.mapSceneName; i++) yield return 0.25f;
@@ -422,6 +443,25 @@ static class StoryQA
             yield return 4f;
             Check(EndGameFlow.HallLocked, "Hall of Fame visit starts");
             AuditButtons("Hall of Fame");
+            if (OHPopup.IsOpen) OHPopup.Current.Close(true);
+            yield return 1f; yield return Snap("hall-arrive");
+            foreach (int ci in CourseHall.Order)
+            {
+                var cc = OHContent.Courses[ci];
+                var mb = CourseHall.ModulesBoard(ci);
+                Check(mb != null && mb.gameObject.activeInHierarchy && !string.IsNullOrEmpty(mb.details), "Hall: " + cc.name + " modules screen");
+                Check(GameObject.Find("Hall Poster - " + cc.name) != null, "Hall: " + cc.name + " poster");
+                if (mb == null || Player == null) continue;
+                Player.position = mb.transform.position + new Vector3(0, -0.6f, 0);
+                yield return 1.5f; yield return Snap("hall-" + cc.code);
+                var pi = UnityEngine.Object.FindFirstObjectByType<PlayerInteraction>();
+                Check(pi != null && pi.CurrentTarget != null && pi.CurrentTarget.gameObject == mb.gameObject, "Hall: E opens the " + cc.name + " modules",
+                      pi != null && pi.CurrentTarget != null ? pi.CurrentTarget.name : "nothing");
+                mb.Open(); yield return 1.2f; yield return Snap("hall-card-" + cc.code);
+                if (OHPopup.IsOpen) OHPopup.Current.Close(true);
+                yield return 0.5f;
+            }
+            Check(GameObject.Find("Booth - Cloud Engineering") == null, "Hall: side rooms are closed");
         }
 
         // ---- refresh / reload keeps progress ----
