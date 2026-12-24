@@ -136,7 +136,7 @@ public class AlgorithmChef : MonoBehaviour
     readonly List<int> order = new List<int>();
     readonly List<int> lost = new List<int>();
 
-    int student, roundId, courseIdx, livesLeft, cardsSeen, sinceMatch;
+    int student, roundId, courseIdx, livesLeft, cardsSeen, sinceMatch, lastTickSec;
     float timeLeft, pauseLeft, beltAnimAccum, zoneAnimTimer, compareAnimTimer;
     bool playing, dialogueActive, transitioningStudent;
 
@@ -177,6 +177,7 @@ public class AlgorithmChef : MonoBehaviour
         sinceMatch = 0;
         pauseLeft = 0f;
         timeLeft = secondsPerStudent;
+        lastTickSec = Mathf.CeilToInt(timeLeft);
         recent.Clear();
         ClearCompareLink();
 
@@ -285,7 +286,10 @@ public class AlgorithmChef : MonoBehaviour
         // step 1 show compare boxes first then prompt and hand pointer on recommend
         yield return BringCardToZone();
         if (inZone != null && Fits(inZone.card))
+        {
+            PlayUiCue(0.24f, 1.18f, useInteract: true);
             ShowCompareLink(slots[inZone.card.skill].rt, inZone.skillChip, true, "SAME SKILL!");
+        }
         yield return new WaitForSecondsRealtime(0.45f);
 
         string recPrompt = IsMobile()
@@ -297,7 +301,10 @@ public class AlgorithmChef : MonoBehaviour
         // step 2 show no match compare boxes first then prompt and hand pointer on reject
         yield return BringCardToZone();
         if (inZone != null)
+        {
+            PlayUiCue(0.24f, 0.92f, useInteract: true);
             ShowCompareLink(skillsListGroup, inZone.skillChip, false, "NO MATCH!");
+        }
         yield return new WaitForSecondsRealtime(0.45f);
 
         string rejPrompt = IsMobile()
@@ -323,12 +330,14 @@ public class AlgorithmChef : MonoBehaviour
 
     IEnumerator PracticeStep(int want, RectTransform targetBtn, string prompt)
     {
+        PlayUiCue(0.20f, 1.08f, useInteract: false);
         ShowTutorialGuide(targetBtn, prompt);
         if (tutHand != null) tutHand.gameObject.SetActive(false);
         yield return new WaitForSecondsRealtime(0.22f);
         if (tutHand != null)
         {
             tutHand.gameObject.SetActive(true);
+            PlayUiCue(0.18f, 1.24f, useInteract: false);
             StartCoroutine(SlamIn(tutHand, 1.45f, 0.22f));
         }
         practiceWant = want;
@@ -618,6 +627,14 @@ public class AlgorithmChef : MonoBehaviour
             return;
         }
 
+        // soft countdown tick in the last ten seconds
+        int secNow = Mathf.CeilToInt(timeLeft);
+        if (secNow <= 10 && secNow != lastTickSec)
+        {
+            lastTickSec = secNow;
+            PlayPitched(clickClip, 0.22f, 1.42f);
+        }
+
         MoveBelt(Time.deltaTime, ignoreSpeedMod: false);
         RefreshStats();
     }
@@ -672,6 +689,7 @@ public class AlgorithmChef : MonoBehaviour
 
         inZone = found;
         SetActive(inZone, true);
+        if (inZone != null && playing) PlayUiCue(0.12f, 1.38f, useInteract: false);
         ShowButtonsReady();
     }
 
@@ -807,6 +825,7 @@ public class AlgorithmChef : MonoBehaviour
         Destroy(v.rt.gameObject);
         if (round != roundId) yield break;
         PaintSlot(slot);
+        PlayPitched(correctClip, 0.28f, 1.22f);
         StartCoroutine(MinigameHint.Pulse(slots[slot].rt, 1));
     }
 
@@ -829,17 +848,19 @@ public class AlgorithmChef : MonoBehaviour
         StartCoroutine(CardDropNextStudentRoutine(student + 1));
     }
 
-    // drops left profile card down while zipping old belt cards up then deals new profile and rolls new cards down
+    // drops left profile card down while zipping old belt cards up at matching belt speed then rolls new cards down
     IEnumerator CardDropNextStudentRoutine(int nextIndex)
     {
         transitioningStudent = true;
         ShowButtonsReady();
+        PlaySwapSfx(0.88f);
 
-        // snapshot starting positions of current conveyor cards so they zip smoothly up off screen
         var oldStarts = new List<Vector2>();
         foreach (var v in cards) oldStarts.Add(v.rt != null ? v.rt.anchoredPosition : Vector2.zero);
 
         const float dropDur = 0.30f;
+        const float zipDistance = 680f;
+        float prevUp = 0f;
         for (float t = 0f; t < dropDur; t += Mathf.Min(Time.unscaledDeltaTime, 0.04f))
         {
             float p = Mathf.Clamp01(t / dropDur);
@@ -847,11 +868,16 @@ public class AlgorithmChef : MonoBehaviour
             leftPanelOutline.anchoredPosition = new Vector2(LeftColX, Mathf.Lerp(LeftPanelRestY, -1040f, ease));
             leftPanelOutline.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -10f, ease));
 
+            // keep conveyor belt frame speed locked one to one with the cards zipping up
+            float curUp = zipDistance * ease;
+            float deltaUp = curUp - prevUp;
+            prevUp = curUp;
+
             for (int i = 0; i < cards.Count && i < oldStarts.Count; i++)
                 if (cards[i].rt != null)
-                    cards[i].rt.anchoredPosition = oldStarts[i] + Vector2.up * (680f * ease);
+                    cards[i].rt.anchoredPosition = oldStarts[i] + Vector2.up * curUp;
 
-            beltAnimAccum -= 420f * Mathf.Min(Time.unscaledDeltaTime, 0.04f);
+            beltAnimAccum -= deltaUp;
             if (beltImage != null && beltFrames[0] != null)
             {
                 int fi = ((Mathf.FloorToInt(beltAnimAccum / 24f) % beltFrames.Length) + beltFrames.Length) % beltFrames.Length;
@@ -860,8 +886,9 @@ public class AlgorithmChef : MonoBehaviour
             yield return null;
         }
 
-        // spawn new student cards off the top of the belt so they roll in smoothly without snapping
+        // spawn new student cards off top and roll them down at exact matching belt speed
         NewRound(nextIndex, spawnOffTop: true);
+        PlaySwapSfx(1.14f);
         leftPanelOutline.anchoredPosition = new Vector2(LeftColX, -1040f);
         leftPanelOutline.localRotation = Quaternion.Euler(0f, 0f, 8f);
 
@@ -874,6 +901,8 @@ public class AlgorithmChef : MonoBehaviour
         }
 
         const float riseDur = 0.38f;
+        float travelDown = newStarts.Count > 0 ? (newStarts[0].y - newTargets[0].y) : 270f;
+        float prevDown = 0f;
         for (float t = 0f; t < riseDur; t += Mathf.Min(Time.unscaledDeltaTime, 0.04f))
         {
             float p = Mathf.Clamp01(t / riseDur);
@@ -881,11 +910,16 @@ public class AlgorithmChef : MonoBehaviour
             leftPanelOutline.anchoredPosition = new Vector2(LeftColX, Mathf.Lerp(-1040f, LeftPanelRestY, ease));
             leftPanelOutline.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(8f, 0f, ease));
 
+            // keep conveyor belt frame speed locked one to one with the new cards rolling down
+            float curDown = travelDown * ease;
+            float deltaDown = curDown - prevDown;
+            prevDown = curDown;
+
             for (int i = 0; i < cards.Count && i < newStarts.Count; i++)
                 if (cards[i].rt != null)
                     cards[i].rt.anchoredPosition = Vector2.Lerp(newStarts[i], newTargets[i], ease);
 
-            beltAnimAccum += 360f * Mathf.Min(Time.unscaledDeltaTime, 0.04f);
+            beltAnimAccum += deltaDown;
             if (beltImage != null && beltFrames[0] != null)
             {
                 int fi = ((Mathf.FloorToInt(beltAnimAccum / 24f) % beltFrames.Length) + beltFrames.Length) % beltFrames.Length;
@@ -1119,6 +1153,7 @@ public class AlgorithmChef : MonoBehaviour
             if (!btn.interactable) return;
             rt.localScale = Vector3.one * 1.04f;
             if (img != null && hoverSprite != null) img.sprite = hoverSprite;
+            PlayUiCue(0.16f, 1.32f, useInteract: false);
         });
         trig.triggers.Add(enter);
 
@@ -1333,8 +1368,37 @@ public class AlgorithmChef : MonoBehaviour
     void Play(AudioClip clip)
     {
         if (audioSource == null || clip == null) return;
+        audioSource.pitch = 1f;
         float v = clip == correctClip ? correctVolume : clip == wrongClip ? wrongVolume : clip == completeClip ? completeVolume : 1f;
         audioSource.PlayOneShot(clip, v);
+    }
+
+    // plays a short pitched clip through the local sfx source
+    void PlayPitched(AudioClip clip, float vol, float pitch)
+    {
+        if (audioSource == null || clip == null) return;
+        audioSource.pitch = pitch;
+        audioSource.PlayOneShot(clip, vol);
+    }
+
+    // plays a clean ui cue via game audio with local fallback
+    void PlayUiCue(float vol, float pitch, bool useInteract)
+    {
+        var ga = GameAudio.Instance;
+        if (ga != null)
+        {
+            var clip = useInteract && ga.interact != null ? ga.interact : (ga.dialogueBlip != null ? ga.dialogueBlip : ga.uiClick);
+            if (clip != null) { ga.Play(clip, vol, pitch); return; }
+        }
+        PlayPitched(clickClip, vol, pitch);
+    }
+
+    // plays card swap whoosh via game audio teleport clip with local fallback
+    void PlaySwapSfx(float pitch)
+    {
+        var ga = GameAudio.Instance;
+        if (ga != null && ga.teleport != null) { ga.Play(ga.teleport, 0.24f, pitch); return; }
+        PlayPitched(clickClip, 0.25f, pitch);
     }
 
     static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
