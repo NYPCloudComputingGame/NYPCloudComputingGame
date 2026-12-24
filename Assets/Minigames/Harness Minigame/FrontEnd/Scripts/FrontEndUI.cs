@@ -338,7 +338,7 @@ public partial class FrontEndUI : MonoBehaviour
 
     public void PlayAsGuest()
     {
-        if (!BuildFlavor.AllowGuest) { ShowSignupFromHome(); return; }
+        if (!AllowGuestButton) { ShowSignupFromHome(); return; }
         AccountManager.PlayAsGuest();
         StartGame(null);
     }
