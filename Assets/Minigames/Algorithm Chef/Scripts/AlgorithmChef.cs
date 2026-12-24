@@ -98,7 +98,7 @@ public class AlgorithmChef : MonoBehaviour
     const float LeftColX = -420f, RightColX = 395f;
     const float LeftPanelRestY = -36f;
     const float BeltY = 30f, BeltW = 670f, BeltH = 528f;
-    const float CardW = 576f, CardH = 166f, CardGap = 216f;
+    const float CardW = 556f, CardH = 166f, CardGap = 216f;
     const float ZoneHalf = 100f, SpawnY = 345f, ExitY = -345f;
     const float ZoneSlowFactor = 0.38f;
     const float GapCatchupFactor = 2.25f;
@@ -167,7 +167,7 @@ public class AlgorithmChef : MonoBehaviour
         StartCoroutine(tutorial = IntroAndTutorialRoutine());
     }
 
-    void NewRound(int index)
+    void NewRound(int index, bool spawnOffTop = false)
     {
         student = index;
         roundId++;
@@ -199,8 +199,9 @@ public class AlgorithmChef : MonoBehaviour
         portrait.sprite = p;
         portrait.color = p != null ? Color.white : new Color(1, 1, 1, 0);
 
-        cards.Add(Spawn(195f));
-        cards.Add(Spawn(195f + CardGap));
+        float startY = spawnOffTop ? SpawnY + 120f : 195f;
+        cards.Add(Spawn(startY));
+        cards.Add(Spawn(startY + CardGap));
         RefreshStats();
         ShowButtonsReady();
     }
@@ -575,11 +576,11 @@ public class AlgorithmChef : MonoBehaviour
         if (tutHand != null)
             tutHand.anchoredPosition = tutHandBase + Vector2.up * (Mathf.Sin(Time.unscaledTime * 7.5f) * 11f);
 
-        // animate scanner gate leds
+        // calm gentle pulse on scanner brackets
         if (zoneImage != null && zoneFrames[0] != null)
         {
-            zoneAnimTimer += Time.unscaledDeltaTime * (inZone != null ? 7f : 3.5f);
-            int zf = Mathf.FloorToInt(zoneAnimTimer) % zoneFrames.Length;
+            zoneAnimTimer += Time.unscaledDeltaTime * 1.6f;
+            int zf = Mathf.FloorToInt(zoneAnimTimer) % 2;
             if (zoneFrames[zf] != null) zoneImage.sprite = zoneFrames[zf];
         }
 
@@ -828,11 +829,15 @@ public class AlgorithmChef : MonoBehaviour
         StartCoroutine(CardDropNextStudentRoutine(student + 1));
     }
 
-    // drops the left student card down off screen with a slight tilt then deals the next student up from below
+    // drops left profile card down while zipping old belt cards up then deals new profile and rolls new cards down
     IEnumerator CardDropNextStudentRoutine(int nextIndex)
     {
         transitioningStudent = true;
         ShowButtonsReady();
+
+        // snapshot starting positions of current conveyor cards so they zip smoothly up off screen
+        var oldStarts = new List<Vector2>();
+        foreach (var v in cards) oldStarts.Add(v.rt != null ? v.rt.anchoredPosition : Vector2.zero);
 
         const float dropDur = 0.30f;
         for (float t = 0f; t < dropDur; t += Mathf.Min(Time.unscaledDeltaTime, 0.04f))
@@ -841,24 +846,58 @@ public class AlgorithmChef : MonoBehaviour
             float ease = p * p;
             leftPanelOutline.anchoredPosition = new Vector2(LeftColX, Mathf.Lerp(LeftPanelRestY, -1040f, ease));
             leftPanelOutline.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -10f, ease));
+
+            for (int i = 0; i < cards.Count && i < oldStarts.Count; i++)
+                if (cards[i].rt != null)
+                    cards[i].rt.anchoredPosition = oldStarts[i] + Vector2.up * (680f * ease);
+
+            beltAnimAccum -= 420f * Mathf.Min(Time.unscaledDeltaTime, 0.04f);
+            if (beltImage != null && beltFrames[0] != null)
+            {
+                int fi = ((Mathf.FloorToInt(beltAnimAccum / 24f) % beltFrames.Length) + beltFrames.Length) % beltFrames.Length;
+                if (beltFrames[fi] != null) beltImage.texture = beltFrames[fi];
+            }
             yield return null;
         }
 
-        NewRound(nextIndex);
+        // spawn new student cards off the top of the belt so they roll in smoothly without snapping
+        NewRound(nextIndex, spawnOffTop: true);
         leftPanelOutline.anchoredPosition = new Vector2(LeftColX, -1040f);
         leftPanelOutline.localRotation = Quaternion.Euler(0f, 0f, 8f);
 
-        const float riseDur = 0.36f;
+        var newStarts = new List<Vector2>();
+        var newTargets = new List<Vector2>();
+        for (int i = 0; i < cards.Count; i++)
+        {
+            newStarts.Add(cards[i].rt.anchoredPosition);
+            newTargets.Add(new Vector2(0f, 195f + i * CardGap));
+        }
+
+        const float riseDur = 0.38f;
         for (float t = 0f; t < riseDur; t += Mathf.Min(Time.unscaledDeltaTime, 0.04f))
         {
             float p = Mathf.Clamp01(t / riseDur);
             float ease = 1f - Mathf.Pow(1f - p, 3f);
             leftPanelOutline.anchoredPosition = new Vector2(LeftColX, Mathf.Lerp(-1040f, LeftPanelRestY, ease));
             leftPanelOutline.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(8f, 0f, ease));
+
+            for (int i = 0; i < cards.Count && i < newStarts.Count; i++)
+                if (cards[i].rt != null)
+                    cards[i].rt.anchoredPosition = Vector2.Lerp(newStarts[i], newTargets[i], ease);
+
+            beltAnimAccum += 360f * Mathf.Min(Time.unscaledDeltaTime, 0.04f);
+            if (beltImage != null && beltFrames[0] != null)
+            {
+                int fi = ((Mathf.FloorToInt(beltAnimAccum / 24f) % beltFrames.Length) + beltFrames.Length) % beltFrames.Length;
+                if (beltFrames[fi] != null) beltImage.texture = beltFrames[fi];
+            }
             yield return null;
         }
+
         leftPanelOutline.anchoredPosition = new Vector2(LeftColX, LeftPanelRestY);
         leftPanelOutline.localRotation = Quaternion.identity;
+        for (int i = 0; i < cards.Count && i < newTargets.Count; i++)
+            if (cards[i].rt != null) cards[i].rt.anchoredPosition = newTargets[i];
 
         transitioningStudent = false;
         playing = true;
@@ -1029,10 +1068,11 @@ public class AlgorithmChef : MonoBehaviour
         beltImage.uvRect = new Rect(0, 0, 1, 1);
         beltImage.raycastTarget = false;
 
+        // generous mask width so scaled up active cards never clip on the left or right edges
         var beltMask = R("BeltMask", beltPanel, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        OHPopup.Place(beltMask, Vector2.zero, Vector2.one, new Vector2(44, 4), new Vector2(-44, -4));
+        OHPopup.Place(beltMask, Vector2.zero, Vector2.one, new Vector2(26, 4), new Vector2(-26, -4));
         beltMask.gameObject.AddComponent<RectMask2D>();
-        belt = R("Cards", beltMask, C, C, Vector2.zero, new Vector2(BeltW - 88, BeltH));
+        belt = R("Cards", beltMask, C, C, Vector2.zero, new Vector2(BeltW - 52, BeltH));
 
         var zone = R("SelectZone", beltPanel, C, C, Vector2.zero, new Vector2(632, 220));
         zoneImage = zone.gameObject.AddComponent<Image>();
@@ -1109,8 +1149,8 @@ public class AlgorithmChef : MonoBehaviour
         bgImg.sprite = cardFrame; bgImg.type = Image.Type.Sliced; bgImg.raycastTarget = false;
         if (cardFrame == null) bgImg.color = Cream;
 
-        var iconBox = Panel("IconBox", rt, -202, 0, 118, 118, tagSprite);
-        Pic("Icon", iconBox, 0, 0, 84, Icon(IconOf(card)));
+        var iconBox = Panel("IconBox", rt, -194, 0, 114, 114, tagSprite);
+        Pic("Icon", iconBox, 0, 0, 82, Icon(IconOf(card)));
 
         // clear mini badge showing career module or non it with its own aseprite icon
         bool isOther = card.course < 0;
@@ -1119,20 +1159,20 @@ public class AlgorithmChef : MonoBehaviour
         Sprite typeIcon = isOther ? badgeOther : (card.career ? badgeCareer : badgeModule);
 
         // align badge name and skill chip cleanly to the exact same left edge
-        var badgeRt = Panel("TypeBadge", rt, -48, 52, 136, 30, tagSprite);
+        var badgeRt = Panel("TypeBadge", rt, -46, 52, 136, 30, tagSprite);
         if (typeIcon != null) Pic("TypeIcon", badgeRt, -47, 0, 22, typeIcon);
         var typeTxt = T("TypeText", badgeRt, typeLabel, 17, typeColor, TextAlignmentOptions.Left, bodyFont);
         Box(typeTxt.rectTransform, 14, 0, 96, 26);
         typeTxt.fontStyle = FontStyles.Bold;
 
-        var nm = T("Name", rt, card.name, 29, CardInk, TextAlignmentOptions.Left, bodyFont);
-        Box(nm.rectTransform, 76, 12, 384, 52);
-        nm.enableAutoSizing = true; nm.fontSizeMin = 20; nm.fontSizeMax = 30; nm.fontStyle = FontStyles.Bold;
+        var nm = T("Name", rt, card.name, 28, CardInk, TextAlignmentOptions.Left, bodyFont);
+        Box(nm.rectTransform, 72, 12, 372, 52);
+        nm.enableAutoSizing = true; nm.fontSizeMin = 19; nm.fontSizeMax = 29; nm.fontStyle = FontStyles.Bold;
 
-        v.skillChip = Panel("Skill", rt, 76, -42, 384, 58, tagSprite);
-        var sk = T("Text", v.skillChip, SkillOf(card), 24, Aqua, TextAlignmentOptions.Center, bodyFont);
-        Box(sk.rectTransform, 0, 0, 364, 50);
-        sk.enableAutoSizing = true; sk.fontSizeMin = 17; sk.fontSizeMax = 26; sk.fontStyle = FontStyles.Bold;
+        v.skillChip = Panel("Skill", rt, 72, -42, 372, 58, tagSprite);
+        var sk = T("Text", v.skillChip, SkillOf(card), 23, Aqua, TextAlignmentOptions.Center, bodyFont);
+        Box(sk.rectTransform, 0, 0, 352, 50);
+        sk.enableAutoSizing = true; sk.fontSizeMin = 16; sk.fontSizeMax = 25; sk.fontStyle = FontStyles.Bold;
         return v;
     }
 
