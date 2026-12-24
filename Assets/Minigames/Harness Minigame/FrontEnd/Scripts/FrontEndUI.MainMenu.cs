@@ -144,6 +144,15 @@ public partial class FrontEndUI
     CanvasGroup guestBtnGroup;
     GameObject guestBtnObj;
 
+    // dev guest unlock state for testing without firebase
+    bool devGuestUnlocked;
+    int devLogoTapCount;
+    float devLogoLastTapTime;
+    int devF9PressCount;
+    float devF9LastPressTime;
+    Coroutine devGuestRevealRoutine;
+    bool AllowGuestButton => BuildFlavor.AllowGuest || devGuestUnlocked;
+
     TMP_Text railPlayerText;
     GameObject railLoggedOutGroup;
     GameObject railLoggedInGroup;
@@ -347,12 +356,15 @@ public partial class FrontEndUI
             var logoImg = logoRt.gameObject.AddComponent<Image>();
             logoImg.sprite = sprMenuLogo;
             logoImg.preserveAspect = true;
-            logoImg.raycastTarget = false;
+            logoImg.raycastTarget = true;
+            AttachDevLogoTap(logoRt.gameObject);
         }
         else
         {
             var fallbackTitle = CreateMenuText("FallbackTitle", logoArea, "NYP\nOPEN HOUSE", 46f, MenuAmber, TextAlignmentOptions.Center, true);
             PlaceStretch(fallbackTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -170f), Vector2.zero);
+            fallbackTitle.raycastTarget = true;
+            AttachDevLogoTap(fallbackTitle.gameObject);
         }
 
         railPlayerText = CreateMenuText("PlayerBadge", logoArea, "", 25f, MenuEmerald, TextAlignmentOptions.Center, true);
@@ -415,18 +427,21 @@ public partial class FrontEndUI
         mobileLogoRect = CreateMenuRect("MobileLogo", parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f));
         mobileLogoRect.sizeDelta = new Vector2(364f, 154f);
         mobileLogoGroup = mobileLogoRect.gameObject.AddComponent<CanvasGroup>();
-        mobileLogoGroup.blocksRaycasts = false;
+        mobileLogoGroup.blocksRaycasts = true;
         if (sprMenuLogo != null)
         {
             var logoImg = mobileLogoRect.gameObject.AddComponent<Image>();
             logoImg.sprite = sprMenuLogo;
             logoImg.preserveAspect = true;
-            logoImg.raycastTarget = false;
+            logoImg.raycastTarget = true;
+            AttachDevLogoTap(mobileLogoRect.gameObject);
         }
         else
         {
             var t = CreateMenuText("FallbackTitle", mobileLogoRect, "NYP OPEN HOUSE", 46f, MenuAmber, TextAlignmentOptions.Center, true);
             PlaceStretch(t.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            t.raycastTarget = true;
+            AttachDevLogoTap(t.gameObject);
         }
 
         railRect = CreateMenuRect("BottomBar", parent, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, MobileBarMargin));
@@ -664,7 +679,7 @@ public partial class FrontEndUI
         btn.onClick.AddListener(PlayAsGuest);
         AttachMenuHoverSfx(guestBtnObj);
 
-        guestBtnObj.SetActive(BuildFlavor.AllowGuest);
+        guestBtnObj.SetActive(AllowGuestButton);
     }
 
     void BuildRightWindowHost(RectTransform parent, TextAsset existingCredits, string fallbackCredits)
@@ -924,9 +939,12 @@ public partial class FrontEndUI
         // right next arrow
         BuildCarouselArrow(stageRow, "Btn_NextGame", false, () => StepCarousel(1));
 
-        // framed edge to edge gameplay screenshot with zero empty bars
-        var frameRt = CreateMenuRect("ScreenshotFrame", stageRow, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero);
-        PlaceStretch(frameRt, Vector2.zero, Vector2.one, new Vector2(104f, 6f), new Vector2(-104f, -6f));
+        // exact 16 by 9 framed gameplay screenshot so nothing gets cropped
+        var frameRt = CreateMenuRect("ScreenshotFrame", stageRow, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero);
+        PlaceStretch(frameRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, 6f), new Vector2(0f, -6f));
+        var frameFitter = frameRt.gameObject.AddComponent<AspectRatioFitter>();
+        frameFitter.aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
+        frameFitter.aspectRatio = 16f / 9f;
         var frameBg = frameRt.gameObject.AddComponent<Image>();
         ApplySlicedOrColor(frameBg, sprMenuInput, MenuNavySlot);
 
@@ -937,8 +955,9 @@ public partial class FrontEndUI
         var previewRt = CreateMenuRect("PreviewImage", previewMask, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero);
         carouselPreviewImg = previewRt.gameObject.AddComponent<Image>();
         carouselPreviewImg.raycastTarget = false;
+        carouselPreviewImg.preserveAspect = false;
         carouselPreviewFitter = previewRt.gameObject.AddComponent<AspectRatioFitter>();
-        carouselPreviewFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        carouselPreviewFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
         carouselPreviewFitter.aspectRatio = 16f / 9f;
 
         carouselAccentBar = CreateMenuRect("AccentStrip", frameRt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero).gameObject.AddComponent<Image>();
@@ -1064,7 +1083,7 @@ public partial class FrontEndUI
             carouselPreviewImg.sprite = sp;
             carouselPreviewImg.color = sp != null ? Color.white : new Color32(24, 32, 56, 255);
             if (sp != null && carouselPreviewFitter != null)
-                carouselPreviewFitter.aspectRatio = sp.rect.width / Mathf.Max(1f, sp.rect.height);
+                carouselPreviewFitter.aspectRatio = 16f / 9f;
         }
 
         for (int i = 0; i < carouselDots.Count; i++)
@@ -1407,6 +1426,8 @@ public partial class FrontEndUI
     void OnMainMenuEntered(bool reopenMinigames)
     {
         if (!mainMenuRevamped) return;
+        // returning to main menu always wipes guest progress and hides dev guest mode again
+        WipeGuestSessionAndLockDevGuest();
         RefreshRailAuthState();
         SetWindowImmediate(MenuWindow.None);
 
@@ -1445,7 +1466,7 @@ public partial class FrontEndUI
             railPlayerText.text = loggedIn ? "Hi, " + AccountManager.DisplayName : "";
         if (mobileBadgeRect != null) mobileBadgeRect.gameObject.SetActive(loggedIn && !inGamePopup && activeWindow == MenuWindow.None);
 
-        bool showGuest = BuildFlavor.AllowGuest && !loggedIn && activeWindow == MenuWindow.None && !inGamePopup;
+        bool showGuest = AllowGuestButton && !loggedIn && activeWindow == MenuWindow.None && !inGamePopup;
         if (guestBtnObj != null)
         {
             guestBtnObj.SetActive(showGuest);
@@ -1583,7 +1604,7 @@ public partial class FrontEndUI
         menuAnimating = true;
         introSpeed = 1f;
 
-        bool wantGuest = BuildFlavor.AllowGuest && !AccountManager.LoggedIn && !inGamePopup;
+        bool wantGuest = AllowGuestButton && !AccountManager.LoggedIn && !inGamePopup;
         if (guestBtnObj != null) guestBtnObj.SetActive(false);
         foreach (var g in navEntrances) PoseButton(g, 0f);
 
@@ -1748,7 +1769,7 @@ public partial class FrontEndUI
         menuAnimating = true;
         PlayMenuSlideSfx(0.86f);
 
-        bool wantGuest = BuildFlavor.AllowGuest && !AccountManager.LoggedIn && !inGamePopup;
+        bool wantGuest = AllowGuestButton && !AccountManager.LoggedIn && !inGamePopup;
         if (wantGuest && guestBtnObj != null)
         {
             guestBtnObj.SetActive(true);
@@ -1807,6 +1828,7 @@ public partial class FrontEndUI
 
         // any key, click or tap during the opening plays the rest of it faster (it never jumps to the end)
         if (introPlaying && CheckIntroSkipInput()) introSpeed = IntroFastForward;
+        if (!introPlaying && !AccountManager.LoggedIn && !inGamePopup && !devGuestUnlocked) CheckDevGuestHotkeys();
         FitMobileMenu();
         LiftWindowForKeyboard();
 
@@ -1830,6 +1852,109 @@ public partial class FrontEndUI
 #else
         return Input.GetMouseButtonDown(0) || Input.anyKeyDown;
 #endif
+    }
+
+    // lets devs tap the logo seven times on mobile or desktop to reveal guest mode
+    void AttachDevLogoTap(GameObject target)
+    {
+        if (target == null) return;
+        var trig = target.GetComponent<EventTrigger>() ?? target.AddComponent<EventTrigger>();
+        var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+        entry.callback.AddListener(_ => OnDevLogoTapped());
+        trig.triggers.Add(entry);
+    }
+
+    void OnDevLogoTapped()
+    {
+        if (introPlaying || AccountManager.LoggedIn || inGamePopup || activeWindow != MenuWindow.None || devGuestUnlocked) return;
+        float now = Time.unscaledTime;
+        if (now - devLogoLastTapTime > 3f) devLogoTapCount = 0;
+        devLogoLastTapTime = now;
+        devLogoTapCount++;
+        if (devLogoTapCount >= 7) UnlockDevGuestMode();
+    }
+
+    // lets devs press ctrl shift g or tap f9 three times on desktop to reveal guest mode
+    void CheckDevGuestHotkeys()
+    {
+        bool combo = false;
+        bool f9 = false;
+#if ENABLE_INPUT_SYSTEM
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null)
+        {
+            bool ctrl = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+            bool shift = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+            combo = ctrl && shift && kb.gKey.wasPressedThisFrame;
+            f9 = kb.f9Key.wasPressedThisFrame;
+        }
+#else
+        bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        combo = ctrl && shift && Input.GetKeyDown(KeyCode.G);
+        f9 = Input.GetKeyDown(KeyCode.F9);
+#endif
+        if (combo) { UnlockDevGuestMode(); return; }
+        if (f9)
+        {
+            float now = Time.unscaledTime;
+            if (now - devF9LastPressTime > 2.2f) devF9PressCount = 0;
+            devF9LastPressTime = now;
+            devF9PressCount++;
+            if (devF9PressCount >= 3) UnlockDevGuestMode();
+        }
+    }
+
+    void OnApplicationQuit()
+    {
+        PlayerPrefs.DeleteKey("nyp_oh_progress_guest");
+        PlayerPrefs.Save();
+    }
+
+    // clears any temporary guest save and resets the dev guest unlock so main menu starts fresh
+    void WipeGuestSessionAndLockDevGuest()
+    {
+        devGuestUnlocked = false;
+        devLogoTapCount = 0;
+        devF9PressCount = 0;
+        if (devGuestRevealRoutine != null) { StopCoroutine(devGuestRevealRoutine); devGuestRevealRoutine = null; }
+        if (guestBtnObj != null) guestBtnObj.SetActive(false);
+        PlayerPrefs.DeleteKey("nyp_oh_progress_guest");
+        PlayerPrefs.Save();
+        if (AccountManager.IsGuest) AccountManager.LogOut();
+        if (QuestManager.Instance != null && !AccountManager.LoggedIn)
+            QuestManager.Instance.LoadProgress("guest");
+    }
+
+    void UnlockDevGuestMode()
+    {
+        if (devGuestUnlocked) return;
+        devGuestUnlocked = true;
+        if (guestBtnObj == null || AccountManager.LoggedIn || inGamePopup || activeWindow != MenuWindow.None) return;
+        if (devGuestRevealRoutine != null) StopCoroutine(devGuestRevealRoutine);
+        devGuestRevealRoutine = StartCoroutine(RevealDevGuestRoutine());
+    }
+
+    IEnumerator RevealDevGuestRoutine()
+    {
+        PlayMenuSlideSfx(1.12f);
+        guestBtnObj.SetActive(true);
+        if (guestBtnGroup != null) guestBtnGroup.alpha = 0f;
+        Vector2 startPos = GuestRest + new Vector2(280f, 0f);
+        if (guestBtnRect != null) guestBtnRect.anchoredPosition = startPos;
+        float dur = 0.30f;
+        float t = 0f;
+        while (t < dur)
+        {
+            t += Mathf.Min(Time.unscaledDeltaTime, 0.04f);
+            float p = EaseOutCubic(Mathf.Clamp01(t / dur));
+            if (guestBtnGroup != null) guestBtnGroup.alpha = p;
+            if (guestBtnRect != null) guestBtnRect.anchoredPosition = Vector2.Lerp(startPos, GuestRest, p);
+            yield return null;
+        }
+        if (guestBtnGroup != null) guestBtnGroup.alpha = 1f;
+        if (guestBtnRect != null) guestBtnRect.anchoredPosition = GuestRest;
+        devGuestRevealRoutine = null;
     }
 
     void LaunchQuickPlayMinigame(string sceneName, string displayName)
@@ -1868,7 +1993,8 @@ public partial class FrontEndUI
         if (frontEndRoot != null) frontEndRoot.SetActive(false);
         if (gameHudRoot != null) gameHudRoot.SetActive(true);
         if (playerNameText != null) playerNameText.text = "Guest";
-        SetCloudBarHiddenForQuickPlay(true);
+        // keep top cloud bar visible in vpc firewall harness and algorithm chef but hide in llm minigame
+        SetCloudBarHiddenForQuickPlay(s.name == "LLM_Minigame");
     }
 
     void SetCloudBarHiddenForQuickPlay(bool hide)

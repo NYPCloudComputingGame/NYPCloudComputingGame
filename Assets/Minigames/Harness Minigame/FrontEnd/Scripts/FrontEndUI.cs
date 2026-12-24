@@ -338,7 +338,9 @@ public partial class FrontEndUI : MonoBehaviour
 
     public void PlayAsGuest()
     {
-        if (!BuildFlavor.AllowGuest) { ShowSignupFromHome(); return; }
+        if (!AllowGuestButton) { ShowSignupFromHome(); return; }
+        // wipe any old guest progress and re lock dev guest button so each guest run starts fresh
+        WipeGuestSessionAndLockDevGuest();
         AccountManager.PlayAsGuest();
         StartGame(null);
     }
