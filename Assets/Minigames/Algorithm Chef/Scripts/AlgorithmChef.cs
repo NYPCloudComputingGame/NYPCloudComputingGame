@@ -825,7 +825,6 @@ public class AlgorithmChef : MonoBehaviour
         Destroy(v.rt.gameObject);
         if (round != roundId) yield break;
         PaintSlot(slot);
-        PlayPitched(correctClip, 0.28f, 1.22f);
         StartCoroutine(MinigameHint.Pulse(slots[slot].rt, 1));
     }
 

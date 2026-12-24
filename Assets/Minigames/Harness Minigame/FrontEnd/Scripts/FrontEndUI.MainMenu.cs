@@ -1426,6 +1426,8 @@ public partial class FrontEndUI
     void OnMainMenuEntered(bool reopenMinigames)
     {
         if (!mainMenuRevamped) return;
+        // returning to main menu always wipes guest progress and hides dev guest mode again
+        WipeGuestSessionAndLockDevGuest();
         RefreshRailAuthState();
         SetWindowImmediate(MenuWindow.None);
 
@@ -1901,6 +1903,27 @@ public partial class FrontEndUI
             devF9PressCount++;
             if (devF9PressCount >= 3) UnlockDevGuestMode();
         }
+    }
+
+    void OnApplicationQuit()
+    {
+        PlayerPrefs.DeleteKey("nyp_oh_progress_guest");
+        PlayerPrefs.Save();
+    }
+
+    // clears any temporary guest save and resets the dev guest unlock so main menu starts fresh
+    void WipeGuestSessionAndLockDevGuest()
+    {
+        devGuestUnlocked = false;
+        devLogoTapCount = 0;
+        devF9PressCount = 0;
+        if (devGuestRevealRoutine != null) { StopCoroutine(devGuestRevealRoutine); devGuestRevealRoutine = null; }
+        if (guestBtnObj != null) guestBtnObj.SetActive(false);
+        PlayerPrefs.DeleteKey("nyp_oh_progress_guest");
+        PlayerPrefs.Save();
+        if (AccountManager.IsGuest) AccountManager.LogOut();
+        if (QuestManager.Instance != null && !AccountManager.LoggedIn)
+            QuestManager.Instance.LoadProgress("guest");
     }
 
     void UnlockDevGuestMode()
