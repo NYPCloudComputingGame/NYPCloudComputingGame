@@ -38,7 +38,9 @@ public class LLM_Minigame_TrustMeter : MonoBehaviour
 
         if (meterRootRect != null)
         {
-            meterDefaultPos = meterRootRect.anchoredPosition;
+            // lift trust meter slightly up and left so it never overlaps the bottom left back button
+            meterDefaultPos = meterRootRect.anchoredPosition + new Vector2(-14f, 68f);
+            meterRootRect.anchoredPosition = meterDefaultPos;
         }
 
         if (changeNumberText != null)
@@ -69,6 +71,8 @@ public class LLM_Minigame_TrustMeter : MonoBehaviour
     {
         return currentTrust;
     }
+
+    public RectTransform MeterRect => meterRootRect != null ? meterRootRect : GetComponent<RectTransform>();
 
     public void ChangeTrust(float delta)
     {

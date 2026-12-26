@@ -60,7 +60,7 @@ public static class TypeSound
         if (s.Contains("denni") || s.Contains("archie")) return 1.05f;
         if (s.Contains("bez") || s.Contains("nimbus")) return 1.00f;
         if (s.Contains("network") || s.Contains("tech")) return 0.95f;
-        if (s.Contains("pixel")) return 1.22f;
+        if (s.Contains("ashley")) return 1.22f;
         if (s.Contains("narrator")) return 0.90f;
         int h = 0; foreach (var ch in s) h = h * 31 + ch;
         return 0.9f + (Mathf.Abs(h) % 7) * 0.05f;

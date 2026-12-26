@@ -144,9 +144,62 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         chatHistory.Clear();
         return new LLM_Minigame_ResponseData
         {
-            guardDialogue = "BYTE crashed in the <color=#E60012>Traffic Storm</color> and needs a reboot inside my <color=#00A3FF>Server Room</color> - give me one good reason to let you in.",
+            guardDialogue = "BYTE crashed in the <color=#E60012>Traffic Storm</color> inside my <color=#00A3FF>Server Room</color>. Give me one good reason to let you in!",
             emotionKey = "Neutral", trustChange = 0f, reasonTag = "", isDeadEnd = false, deadEndReason = "",
             presetOptions = DefaultPresets()
+        };
+    }
+
+    // builds a zero token preset reply for the guided tutorial turn so trust always rises
+    public LLM_Minigame_ResponseData CreateTutorialPresetResponse(string playerText, bool usedClue)
+    {
+        string reply = usedClue
+            ? "Hmm... that clue actually checks out. Alright, I am listening. Tell me more about how you will fix BYTE."
+            : "Hmm... alright, that sounds fair. Tell me a bit more about what happened so I know I can trust you.";
+
+        var response = new LLM_Minigame_ResponseData
+        {
+            guardDialogue = reply,
+            emotionKey = "Thinking",
+            trustChange = 25f,
+            reasonTag = "BYTE REBOOT",
+            isDeadEnd = false,
+            deadEndReason = "",
+            presetOptions = TutorialFollowupPresets()
+        };
+
+        chatHistory.Add(new LLM_Minigame_ChatMessage { role = "user", content = playerText });
+        var historyReply = new LLM_Minigame_HistoryReply
+        {
+            guardDialogue = response.guardDialogue,
+            reasonTag = response.reasonTag,
+            trustChange = response.trustChange,
+            isDeadEnd = false
+        };
+        chatHistory.Add(new LLM_Minigame_ChatMessage { role = "assistant", content = JsonUtility.ToJson(historyReply) });
+        offlineStage = 1;
+        return response;
+    }
+
+    private static LLM_Minigame_PresetOption[] TutorialFollowupPresets()
+    {
+        return new[]
+        {
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "QR Traffic Spike",
+                fullDialogue = "Too many Open House visitors scanned the QR code at once and overloaded BYTE's cloud server."
+            },
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "Safe Reboot Plan",
+                fullDialogue = "I only need to restart BYTE's stuck server node and will not touch anything else."
+            },
+            new LLM_Minigame_PresetOption
+            {
+                summaryText = "Unplug Power",
+                fullDialogue = "Maybe we can just unplug the main power cable and plug it back in?"
+            }
         };
     }
 
@@ -282,7 +335,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
             list.Add(new LLM_Minigame_PresetOption
             {
                 summaryText = "Clue: Crash Log",
-                fullDialogue = "Look at BYTE's crash printout: ERR_TRAFFIC_STORM overload happened right before he shut down. Please let me reboot him!"
+                fullDialogue = "I found BYTE's crash log! It says ERR_TRAFFIC_STORM overloaded him. Please let me reboot him!"
             });
         }
         if (CampusClueSystem.HasClue(CampusClueSystem.ClueRayPass))
@@ -290,7 +343,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
             list.Add(new LLM_Minigame_PresetOption
             {
                 summaryText = "Clue: Wei Li Note",
-                fullDialogue = "I found Wei Li's Server Pass Note showing he accidentally locked himself out while rushing. He sent me to reboot BYTE inside."
+                fullDialogue = "I found Wei Li's note. He locked himself out by mistake and asked me to reboot BYTE."
             });
         }
         if (CampusClueSystem.HasClue(CampusClueSystem.ClueTrafficChart))
@@ -298,7 +351,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
             list.Add(new LLM_Minigame_PresetOption
             {
                 summaryText = "Clue: Spike Chart",
-                fullDialogue = "The Open House Traffic Spike Chart shows a huge visitor surge that tripped the server room load."
+                fullDialogue = "The Traffic Spike Chart shows a huge Open House crowd overloaded the server room."
             });
         }
         return list;
@@ -315,9 +368,9 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
 
         LLM_Minigame_PresetOption[] fallback =
         {
-            new LLM_Minigame_PresetOption { summaryText = "Help BYTE", fullDialogue = "Wei Li the Server Admin sent me, BYTE crashed in the Traffic Storm and needs a reboot." },
-            new LLM_Minigame_PresetOption { summaryText = "Tour Guide", fullDialogue = "Yes, our tour guide said we could ask you for a quick look inside!" },
-            new LLM_Minigame_PresetOption { summaryText = "Looks Cool", fullDialogue = "Neither, Sir, the glowing servers just look really cool and I wanted to see them." }
+            new LLM_Minigame_PresetOption { summaryText = "Help BYTE", fullDialogue = "Wei Li sent me! BYTE crashed in the Traffic Storm and needs a quick reboot." },
+            new LLM_Minigame_PresetOption { summaryText = "Tour Guide", fullDialogue = "Our tour guide said we could take a quick look inside the Server Room." },
+            new LLM_Minigame_PresetOption { summaryText = "Looks Cool", fullDialogue = "The glowing servers look really cool and I just wanted to see them." }
         };
 
         for (int i = 0; i < fallback.Length && presets.Count < 3; i++)

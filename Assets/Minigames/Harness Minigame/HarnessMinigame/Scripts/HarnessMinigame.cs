@@ -248,8 +248,8 @@ public class HarnessMinigame : MonoBehaviour
         if (btm != null && btm.button != null) btm.button.SetActive(visible);
     }
 
-    // plays pixel dialogue using the shared persona style dialogue manager
-    void PlayPixelDialogue(string[] lines, Action onDone = null, string skipSummary = null)
+    // plays ashley dialogue using the shared persona style dialogue manager
+    void PlayAshleyDialogue(string[] lines, Action onDone = null, string skipSummary = null)
     {
         var dm = DialogueManager.Instance;
         if (dm == null) dm = FindFirstObjectByType<DialogueManager>(FindObjectsInactive.Include);
@@ -263,7 +263,7 @@ public class HarnessMinigame : MonoBehaviour
             {
                 list.Add(new DialogueLine
                 {
-                    speakerName = "Pixel",
+                    speakerName = "Ashley",
                     sentence = lines[i],
                     expression = "neutral",
                     displayMode = DialogueDisplayMode.Character
@@ -412,14 +412,14 @@ public class HarnessMinigame : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.30f);
         transitioning = false;
 
-        PlayPixelDialogue(StoryIntroLines, () =>
+        PlayAshleyDialogue(StoryIntroLines, () =>
         {
             if (storyFixButtonRect != null)
             {
                 storyFixButtonRect.gameObject.SetActive(true);
                 StartCoroutine(PopScaleRoutine(storyFixButtonRect, 0.25f));
             }
-        }, "Pixel explains that the Traffic Storm crashed the booth website with a 503 error and asks you to set up the AI website harness.");
+        }, "Ashley explains that the Traffic Storm crashed the booth website with a 503 error and asks you to set up the AI website harness.");
     }
 
     public void Close()
@@ -456,7 +456,7 @@ public class HarnessMinigame : MonoBehaviour
             if (!playedBuilderTip)
             {
                 playedBuilderTip = true;
-                PlayPixelDialogue(BuilderTipLines, null, "Pixel tells you to pick one Role, one Brief, and one Rules card, then press Generate.");
+                PlayAshleyDialogue(BuilderTipLines, null, "Ashley tells you to pick one Role, one Brief, and one Rules card, then press Generate.");
             }
         });
     }
@@ -599,7 +599,7 @@ public class HarnessMinigame : MonoBehaviour
             if (!playedYourTurnTip)
             {
                 playedYourTurnTip = true;
-                PlayPixelDialogue(YourTurnTipLines, null, "Pixel explains how to build your own custom website harness prompt.");
+                PlayAshleyDialogue(YourTurnTipLines, null, "Ashley explains how to build your own custom website harness prompt.");
             }
         });
     }
@@ -696,7 +696,7 @@ public class HarnessMinigame : MonoBehaviour
         if (generating || dialogueActive || transitioning) return;
         if (role < 0 || brief < 0 || rules < 0)
         {
-            PlayPixelDialogue(new[] { "Hold up \u2014 pick one card in every row first!" }, null, "Pixel reminds you to select one card in each row before generating.");
+            PlayAshleyDialogue(new[] { "Hold up \u2014 pick one card in every row first!" }, null, "Ashley reminds you to select one card in each row before generating.");
             return;
         }
         generating = true;
@@ -765,10 +765,10 @@ public class HarnessMinigame : MonoBehaviour
                 builderContinueButton.SetActive(true);
                 StartCoroutine(PopScaleRoutine(builderContinueButton.GetComponent<RectTransform>(), 0.24f));
             }
-            PlayPixelDialogue(
+            PlayAshleyDialogue(
                 new[] { "Boom! Clean, phone-friendly, and visitors can actually find our booth now. Hit Continue!" },
                 null,
-                "Pixel confirms your booth page looks great and tells you to press Continue.");
+                "Ashley confirms your booth page looks great and tells you to press Continue.");
         }
         else
         {
@@ -782,10 +782,10 @@ public class HarnessMinigame : MonoBehaviour
                 if (!briefOk) bad.Add("BRIEF");
                 if (!rulesOk) bad.Add("RULES");
                 string badJoin = string.Join(" and ", bad);
-                PlayPixelDialogue(
+                PlayAshleyDialogue(
                     new[] { "Hmm, not quite! Check the " + badJoin + " row, then hit Generate again." },
                     null,
-                    "Pixel points out which rows need adjusting before generating again.");
+                    "Ashley points out which rows need adjusting before generating again.");
             }
         }
     }
@@ -884,7 +884,7 @@ public class HarnessMinigame : MonoBehaviour
             if (!playedHandoffTip)
             {
                 playedHandoffTip = true;
-                PlayPixelDialogue(HandoffTipLines, null, "Pixel says your custom harness prompt is ready to publish or return to the map.");
+                PlayAshleyDialogue(HandoffTipLines, null, "Ashley says your custom harness prompt is ready to publish or return to the map.");
             }
         });
     }

@@ -55,6 +55,20 @@ public class CampusClueSystem : MonoBehaviour
         return "Player found campus clues: " + string.Join("; ", parts) + ".";
     }
 
+    public static void CollectAllCluesCheat()
+    {
+        EnsureLoaded();
+        collected.Add(ClueRayPass);
+        collected.Add(ClueByteLog);
+        collected.Add(ClueTrafficChart);
+        var data = new ClueSaveData { ids = new List<string>(collected) };
+        PlayerPrefs.SetString(GetSaveKey(), JsonUtility.ToJson(data));
+        PlayerPrefs.Save();
+        var pickups = FindObjectsByType<CampusClueSystem>(FindObjectsSortMode.None);
+        for (int i = 0; i < pickups.Length; i++)
+            if (pickups[i] != null) pickups[i].gameObject.SetActive(false);
+    }
+
     public static void ResetForNewVisitor()
     {
         collected.Clear();

@@ -82,6 +82,44 @@ public class LLM_Minigame_UIController : MonoBehaviour
     public TMP_FontAsset DialogueFont => dialogueText != null ? dialogueText.font : null;
     public bool SuppressHotkeyPrompt { get; set; }
 
+    public RectTransform SendButtonRect => sendButton != null ? sendButton.GetComponent<RectTransform>() : null;
+    public RectTransform PhoneSlideButtonRect => phoneSlideButton != null ? phoneSlideButton.GetComponent<RectTransform>() : null;
+    public bool IsAutoTypingPreset => isAutoTypingPreset;
+
+    public Func<bool> CanUseTabCheck { get; set; }
+    public Func<int, bool> CanUsePresetCheck { get; set; }
+    public Func<bool> CanSendCheck { get; set; }
+
+    public RectTransform GetPresetButtonRect(int index)
+    {
+        if (presetButtons == null || index < 0 || index >= presetButtons.Length || presetButtons[index] == null)
+            return null;
+        return presetButtons[index].GetComponent<RectTransform>();
+    }
+
+    public void SetSendButtonInteractable(bool on)
+    {
+        if (sendButton != null) sendButton.interactable = on;
+    }
+
+    public void SetPhoneSlideButtonInteractable(bool on)
+    {
+        if (phoneSlideButton == null) return;
+        var btn = phoneSlideButton.GetComponent<Button>();
+        if (btn != null) btn.interactable = on;
+    }
+
+    // -1 enables all preset buttons, -2 disables all, >= 0 enables only that index
+    public void SetPresetButtonsInteractableMask(int onlyIndex)
+    {
+        if (presetButtons == null) return;
+        for (int i = 0; i < presetButtons.Length; i++)
+        {
+            if (presetButtons[i] == null) continue;
+            presetButtons[i].interactable = onlyIndex == -1 || i == onlyIndex;
+        }
+    }
+
     // the player chose Phone Mode at the start (the button that switches to the clipboard still works)
     public bool SendPresetsDirectly { get; set; }
 
@@ -175,6 +213,7 @@ public class LLM_Minigame_UIController : MonoBehaviour
         {
             phoneSlideButton.AddClickListener(() =>
             {
+                if (CanUseTabCheck != null && !CanUseTabCheck.Invoke()) return;
                 if (canPlayerInteractCheck != null && canPlayerInteractCheck.Invoke())
                 {
                     LLM_Minigame_AudioManager.Instance?.PlayButtonClick();
@@ -260,9 +299,10 @@ public class LLM_Minigame_UIController : MonoBehaviour
             return;
         }
 
-        // tab switches between clipboard and phone unless locked to offline phone mcq mode
+        // tab switches between clipboard and phone unless locked by offline mode or tutorial
         if (!phoneOnlyMode && Input.GetKeyDown(togglePropKey))
         {
+            if (CanUseTabCheck != null && !CanUseTabCheck.Invoke()) return;
             if (playerInputField != null)
             {
                 playerInputField.DeactivateInputField();
@@ -303,17 +343,15 @@ public class LLM_Minigame_UIController : MonoBehaviour
         }
         else
         {
-            if (playerInputField != null && playerInputField.isFocused)
+            bool canSendNow = CanSendCheck == null || CanSendCheck.Invoke();
+            if (canSendNow && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
             {
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
-                {
-                    OnSendClicked();
-                    return;
-                }
+                OnSendClicked();
+                return;
             }
 
-            // keep clipboard auto focused only on desktop so mobile keyboard only opens when tapping the input field directly
-            if (!LLM_Minigame_MobileLayout.IsMobileMode && playerInputField != null && !playerInputField.isFocused)
+            // keep clipboard auto focused on desktop only when sending is allowed
+            if (canSendNow && !LLM_Minigame_MobileLayout.IsMobileMode && playerInputField != null && !playerInputField.isFocused)
             {
                 playerInputField.ActivateInputField();
             }
@@ -466,6 +504,7 @@ public class LLM_Minigame_UIController : MonoBehaviour
     private void OnSendClicked()
     {
         if (isAutoTypingPreset) return;
+        if (CanSendCheck != null && !CanSendCheck.Invoke()) return;
         if (canPlayerInteractCheck != null && !canPlayerInteractCheck.Invoke()) return;
 
         string text = playerInputField.text.Trim();
@@ -480,6 +519,7 @@ public class LLM_Minigame_UIController : MonoBehaviour
     private void OnPresetClicked(int index)
     {
         if (isAutoTypingPreset) return;
+        if (CanUsePresetCheck != null && !CanUsePresetCheck.Invoke(index)) return;
         if (canPlayerInteractCheck != null && !canPlayerInteractCheck.Invoke()) return;
 
         LLM_Minigame_AudioManager.Instance?.PlayButtonClick();

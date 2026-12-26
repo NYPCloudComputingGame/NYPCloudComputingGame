@@ -34,16 +34,23 @@ public class GameAudio : MonoBehaviour
     [Range(0, 1)] public float quietMusicScale = 0.6f;
     public string[] clickOffInScenes = { };
 
-    AudioSource musicSource, sfxSource;
+    AudioSource musicSource;
+    AudioSource uiHoverSource;
+    AudioSource uiClickSource;
+    AudioSource[] sfxPool;
+    int sfxPoolIndex;
+    const int SfxPoolSize = 6;
     Coroutine fade;
     int lastDone = -1;
     readonly List<RaycastResult> hits = new List<RaycastResult>();
+    Selectable lastHovered;
+    float lastHoverTime = -1f;
 
     void Awake()
     {
         if (Instance != null && Instance != this) { enabled = false; return; }
         Instance = this;
-        // Keep main scene music playing seamlessly in LLM_Minigame (LLM minigame's own BGM is scrapped)
+        // keep main scene music playing seamlessly in llm minigame
         var filtered = new List<string>();
         if (musicOffInScenes != null)
             foreach (var sc in musicOffInScenes)
@@ -52,9 +59,25 @@ public class GameAudio : MonoBehaviour
         musicSource = gameObject.AddComponent<AudioSource>();
         musicSource.loop = true; musicSource.playOnAwake = false; musicSource.volume = 0;
         AudioMixerRouter.RouteAsMusic(musicSource);
-        sfxSource = gameObject.AddComponent<AudioSource>();
-        sfxSource.playOnAwake = false;
-        AudioMixerRouter.RouteAsSFX(sfxSource);
+
+        // dedicated ui hover and click voices so rapid hovers never clip vanish or warp other sfx pitch
+        uiHoverSource = gameObject.AddComponent<AudioSource>();
+        uiHoverSource.playOnAwake = false;
+        AudioMixerRouter.RouteAsSFX(uiHoverSource);
+
+        uiClickSource = gameObject.AddComponent<AudioSource>();
+        uiClickSource.playOnAwake = false;
+        AudioMixerRouter.RouteAsSFX(uiClickSource);
+
+        // pooled sfx voices so every sound keeps its own independent pitch and volume
+        sfxPool = new AudioSource[SfxPoolSize];
+        for (int i = 0; i < SfxPoolSize; i++)
+        {
+            var src = gameObject.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            AudioMixerRouter.RouteAsSFX(src);
+            sfxPool[i] = src;
+        }
     }
 
     void OnEnable()
@@ -76,7 +99,11 @@ public class GameAudio : MonoBehaviour
         UpdateMusic(SceneManager.GetActiveScene().name);
     }
 
-    void OnSceneLoaded(Scene s, LoadSceneMode m) => UpdateMusic(s.name);
+    void OnSceneLoaded(Scene s, LoadSceneMode m)
+    {
+        lastHovered = null;
+        UpdateMusic(s.name);
+    }
 
     // ---------------- music ----------------
     void UpdateMusic(string scene)
@@ -112,12 +139,53 @@ public class GameAudio : MonoBehaviour
     // ---------------- sfx ----------------
     public void Play(AudioClip clip, float volume = 1f, float pitch = 1f)
     {
-        if (clip == null || sfxSource == null) return;
-        sfxSource.pitch = pitch;
-        sfxSource.PlayOneShot(clip, sfxVolume * volume);
+        if (clip == null || sfxPool == null || sfxPool.Length == 0) return;
+        // pick a free voice or steal the oldest voice cleanly so pitch never warps playing sounds
+        AudioSource chosen = null;
+        for (int i = 0; i < sfxPool.Length; i++)
+        {
+            int idx = (sfxPoolIndex + i) % sfxPool.Length;
+            if (!sfxPool[idx].isPlaying)
+            {
+                chosen = sfxPool[idx];
+                sfxPoolIndex = (idx + 1) % sfxPool.Length;
+                break;
+            }
+        }
+        if (chosen == null)
+        {
+            chosen = sfxPool[sfxPoolIndex];
+            sfxPoolIndex = (sfxPoolIndex + 1) % sfxPool.Length;
+            chosen.Stop();
+        }
+        chosen.clip = clip;
+        chosen.pitch = pitch;
+        chosen.volume = Mathf.Clamp01(sfxVolume * volume);
+        chosen.Play();
     }
 
-    public static void PlayClick() { if (Instance) Instance.Play(Instance.uiClick, 0.55f, Random.Range(0.97f, 1.03f)); }
+    public static void PlayClick()
+    {
+        if (Instance == null || Instance.uiClick == null || Instance.uiClickSource == null) return;
+        Instance.uiClickSource.Stop();
+        Instance.uiClickSource.clip = Instance.uiClick;
+        Instance.uiClickSource.pitch = 1f;
+        Instance.uiClickSource.volume = Mathf.Clamp01(Instance.sfxVolume * 0.55f);
+        Instance.uiClickSource.Play();
+    }
+
+    public static void PlayHover()
+    {
+        if (Instance == null || Instance.uiHoverSource == null) return;
+        var clip = Instance.dialogueBlip != null ? Instance.dialogueBlip : Instance.uiClick;
+        if (clip == null) return;
+        // retrigger dedicated hover voice cleanly so spamming never stacks louder or goes silent
+        Instance.uiHoverSource.Stop();
+        Instance.uiHoverSource.clip = clip;
+        Instance.uiHoverSource.pitch = 1.32f;
+        Instance.uiHoverSource.volume = Mathf.Clamp01(Instance.sfxVolume * 0.22f);
+        Instance.uiHoverSource.Play();
+    }
     public static void PlayInteract() { if (Instance) Instance.Play(Instance.interact, 0.38f, 1f); }
     public static void PlayDialogueAdvance() { if (Instance) Instance.Play(Instance.dialogueBlip, 0.42f, 1f); }
     public static void PlayTransitionIn() { if (Instance) Instance.Play(Instance.teleport, 0.36f, 0.94f); }
@@ -143,6 +211,26 @@ public class GameAudio : MonoBehaviour
             && PointerPressed(out Vector2 pos) && System.Array.IndexOf(clickOffInScenes, scene) < 0 && OverButton(pos))
             PlayClick();
 
+        // subtle hover blip on any interactable button toggle or dropdown across all scenes
+        if (!ScreenFader.IsTransitioning && !FrontEndUI.IsMenuInputLocked
+            && System.Array.IndexOf(clickOffInScenes, scene) < 0 && MousePointerPosition(out Vector2 hoverPos))
+        {
+            var hovered = HoveredButton(hoverPos);
+            if (hovered != lastHovered)
+            {
+                lastHovered = hovered;
+                if (hovered != null && Time.unscaledTime - lastHoverTime > 0.04f)
+                {
+                    lastHoverTime = Time.unscaledTime;
+                    PlayHover();
+                }
+            }
+        }
+        else if (lastHovered != null)
+        {
+            lastHovered = null;
+        }
+
         // play click when toggling pause menu with escape key
 #if ENABLE_INPUT_SYSTEM
         if (!ScreenFader.IsTransitioning && !FrontEndUI.IsMenuInputLocked
@@ -163,15 +251,59 @@ public class GameAudio : MonoBehaviour
         }
     }
 
-    bool OverButton(Vector2 pos)
+    bool OverButton(Vector2 pos) => HoveredButton(pos, forHover: false) != null;
+
+    Selectable HoveredButton(Vector2 pos, bool forHover = true)
     {
         var es = EventSystem.current;
-        if (es == null) return false;
+        if (es == null) return null;
         hits.Clear();
         es.RaycastAll(new PointerEventData(es) { position = pos }, hits);
-        if (hits.Count == 0) return false;
-        var sel = hits[0].gameObject.GetComponentInParent<Selectable>();
-        return sel != null && sel.IsInteractable() && (sel is Button || sel is Toggle || sel is TMPro.TMP_Dropdown);
+        if (hits.Count == 0) return null;
+
+        var topGo = hits[0].gameObject;
+        var sel = topGo.GetComponentInParent<Selectable>();
+        if (sel == null || !sel.IsInteractable() || !(sel is Button || sel is Toggle || sel is TMPro.TMP_Dropdown))
+            return null;
+
+        // never hover or click buttons blocked behind an open popup
+        if (OHPopup.IsOpen && OHPopup.Current != null && !sel.transform.IsChildOf(OHPopup.Current.transform))
+            return null;
+
+        // during dialogue only the skip button is actually clickable
+        if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning)
+        {
+            if (sel.gameObject.name != "SkipDialogueButton") return null;
+        }
+
+        // skip buttons explicitly opted out of hover sfx such as minimap or locked quests
+        if (forHover)
+        {
+            var filter = sel.GetComponentInParent<UIHoverFilter>();
+            if (filter != null && filter.suppressHoverSfx) return null;
+        }
+
+        return sel;
+    }
+
+    static bool MousePointerPosition(out Vector2 pos)
+    {
+        pos = default;
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+        {
+            pos = Mouse.current.position.ReadValue();
+            return true;
+        }
+        return false;
+#else
+        if (Input.mousePresent)
+        {
+            pos = Input.mousePosition;
+            return true;
+        }
+        return false;
+#endif
     }
 
     static bool PointerPressed(out Vector2 pos)

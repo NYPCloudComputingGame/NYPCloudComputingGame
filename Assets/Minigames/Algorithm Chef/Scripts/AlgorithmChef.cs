@@ -852,7 +852,6 @@ public class AlgorithmChef : MonoBehaviour
     {
         transitioningStudent = true;
         ShowButtonsReady();
-        PlaySwapSfx(0.88f);
 
         var oldStarts = new List<Vector2>();
         foreach (var v in cards) oldStarts.Add(v.rt != null ? v.rt.anchoredPosition : Vector2.zero);
@@ -941,10 +940,18 @@ public class AlgorithmChef : MonoBehaviour
     {
         int sorted = order.Count - lost.Count;
         Play(completeClip);
-        Overlay("KIOSK FIXED!",
-            "You sorted <color=#3DDC97><b>" + sorted + " of " + order.Count + " students</b></color>!\n\n" +
-            "NYP's course-matching kiosk is back online.",
-            "FINISH", modalWin, () => QuestNavigator.FinishQuest(questName));
+        string line1 = sorted == order.Count
+            ? "Awesome work! You matched all " + order.Count + " students with the right NYP skills!"
+            : "Nice job! You sorted " + sorted + " of " + order.Count + " students and got our course kiosk running again!";
+        PlayAdaDialogue(
+            new[]
+            {
+                line1,
+                "NYP's course-matching kiosk is back online. Let's head back!"
+            },
+            () => QuestNavigator.FinishQuest(questName),
+            "Ada congratulates you on fixing the course kiosk and sends you back."
+        );
     }
 
     static bool KeyLeft()
@@ -1152,7 +1159,7 @@ public class AlgorithmChef : MonoBehaviour
             if (!btn.interactable) return;
             rt.localScale = Vector3.one * 1.04f;
             if (img != null && hoverSprite != null) img.sprite = hoverSprite;
-            PlayUiCue(0.16f, 1.32f, useInteract: false);
+            if (GameAudio.Instance == null) PlayPitched(clickClip, 0.16f, 1.32f);
         });
         trig.triggers.Add(enter);
 

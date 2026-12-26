@@ -59,14 +59,26 @@ public class LLM_Minigame_Manager : MonoBehaviour
     private bool isReviewOpen = false;
 
     private bool isFirstBoot = true;
-    private bool phoneModeChosen;          // picked on the first screen; restarting keeps it
+    private bool shouldRunTutorial = true;
+    private bool phoneModeChosen;
     private bool deadEndIgnoredThisSession = false;
     private bool receivedStreamedDialogue = false;
+    private LLM_Minigame_Tutorial tutorial;
 
     private void Start()
     {
         isFirstBoot = true;
-        phoneModeChosen = LLM_Minigame_MobileLayout.IsMobileMode;
+        shouldRunTutorial = true;
+        phoneModeChosen = false;
+
+        tutorial = GetComponent<LLM_Minigame_Tutorial>();
+        if (tutorial == null) tutorial = gameObject.AddComponent<LLM_Minigame_Tutorial>();
+        tutorial.Initialize(this, uiController, propController, trustMeter);
+
+        uiController.CanUseTabCheck = () => tutorial == null || tutorial.AllowTab();
+        uiController.CanUsePresetCheck = idx => tutorial == null || tutorial.AllowPreset(idx);
+        uiController.CanSendCheck = () => tutorial == null || tutorial.AllowSend();
+
         uiController.Setup(
             OnPlayerSubmittedAnswer,
             OnRestartConfirmed,
@@ -85,7 +97,9 @@ public class LLM_Minigame_Manager : MonoBehaviour
             elapsedTime += Time.deltaTime;
         }
 
-        if (Input.GetKeyDown(KeyCode.R) && !uiController.IsInputFieldFocused() && currentState != LLM_Minigame_State.TransitionLock)
+        if (Input.GetKeyDown(KeyCode.R) && !uiController.IsInputFieldFocused()
+            && currentState != LLM_Minigame_State.TransitionLock
+            && (tutorial == null || !tutorial.IsActive))
         {
             RequestResetConfirmation();
         }
@@ -104,47 +118,17 @@ public class LLM_Minigame_Manager : MonoBehaviour
     {
         ResetStateAndBoards();
 
+        // start directly on clipboard with opening speech followed by guided tutorial on first boot
+        phoneModeChosen = false;
+        uiController.SendPresetsDirectly = false;
+        propController.SetupInitialState(false);
         SetState(LLM_Minigame_State.IntroWarning);
-        if (isFirstBoot)
-        {
-            string helpBody = LLM_Minigame_MobileLayout.IsMobileMode
-                ? "BYTE crashed inside the Server Room. Convince <b>Mr. Tan</b> to let you reboot him by filling the <color=#3DDC97>TRUST meter</color> to 100%.\n\n• Clear, honest reasons raise it. Made-up stories drop it."
-                : "BYTE crashed inside the Server Room. Convince <b>Mr. Tan</b> to let you reboot him by filling the <color=#3DDC97>TRUST meter</color> to 100%.\n\n• Clear, honest reasons raise it. Made-up stories drop it.\n• Click or press <color=#F5C04A>Space</color> to skip typing.";
-
-            OHPopup.Show(
-                "HOW TO PLAY",
-                helpBody,
-                null, 0f, 0f, "Next", AskReplyMode
-            );
-        }
-        else
-        {
-            BeginIntroWarning();
-        }
-    }
-
-    // PHONE MODE = tap a ready-made reply, CLIPBOARD MODE = type your own. Either can be switched later with the top right button
-    private void AskReplyMode()
-    {
-        OHPopup.Ask(
-            "HOW DO YOU WANT TO REPLY?",
-            "<color=#F5C04A><b>PHONE MODE</b></color>\nTap one of 3 ready-made replies. Quick and easy.\n\n" +
-            "<color=#F5C04A><b>CLIPBOARD MODE</b></color>\nType your own words, like chatting with a real AI.",
-            "Clipboard Mode", "Phone Mode",
-            () => ChooseReplyMode(false), () => ChooseReplyMode(true));
-    }
-
-    private void ChooseReplyMode(bool phone)
-    {
-        phoneModeChosen = phone;
-        uiController.SendPresetsDirectly = phone;
-        propController.SetupInitialState(phone);
         BeginIntroWarning();
     }
 
     private void BeginIntroWarning()
     {
-        // Intro banner removed; go straight into opening dialogue after HOW TO PLAY
+        // go straight into opening dialogue without choice popup
         OnWarningComplete();
     }
 
@@ -159,6 +143,7 @@ public class LLM_Minigame_Manager : MonoBehaviour
         turnCount = 0;
 
         if (telemetry != null) telemetry.StartNewSession();
+        if (tutorial != null) tutorial.CancelTutorial();
 
         bridge.ResetSteps();
         trustMeter.ResetTrust();
@@ -211,19 +196,46 @@ public class LLM_Minigame_Manager : MonoBehaviour
 
         propController.TransitionUnavailableToActive(() =>
         {
+            uiController.RefreshPromptState();
+            uiController.ShowPlayerTurnButtons();
+
+            if (shouldRunTutorial && tutorial != null)
+            {
+                shouldRunTutorial = false;
+                tutorial.BeginTutorial(OnTutorialReturnToClipboard, OnTutorialCompleted);
+                return;
+            }
+
             if (propController.IsClipboardActive())
             {
                 uiController.FocusInputFieldSafe();
             }
-
-            uiController.RefreshPromptState();
-            uiController.ShowPlayerTurnButtons();
         });
+    }
+
+    private void OnTutorialReturnToClipboard()
+    {
+        if (playerBubble != null) playerBubble.SnapClosed();
+        OnPlayerBubbleDismissed();
+    }
+
+    private void OnTutorialCompleted()
+    {
+        if (propController != null && propController.IsClipboardActive())
+        {
+            uiController.FocusInputFieldSafe();
+        }
+        uiController.RefreshPromptState();
+        uiController.ShowPlayerTurnButtons();
     }
 
     private void OnPlayerSubmittedAnswer(string spokenDialogue)
     {
         if (!CanPlayerInteract()) return;
+
+        bool isTutorialTurn = tutorial != null && tutorial.IsWaitingForTutorialSend;
+        bool usedClue = isTutorialTurn && tutorial.UsedClueInTutorial;
+        if (isTutorialTurn) tutorial.AdvanceToWaitingForReply();
 
         lastSubmittedPlayerText = spokenDialogue;
         SetState(LLM_Minigame_State.PlayerSpeaking);
@@ -239,10 +251,23 @@ public class LLM_Minigame_Manager : MonoBehaviour
             uiController.SetThinking(true);
             receivedStreamedDialogue = false;
 
+            if (isTutorialTurn)
+            {
+                StartCoroutine(DeliverTutorialPresetReplyRoutine(lastSubmittedPlayerText, usedClue));
+                return;
+            }
+
             float currentTrust = trustMeter != null ? trustMeter.GetCurrentTrust() : 10f;
             bridge.SendPlayerMessage(lastSubmittedPlayerText, currentTrust, currentLockedReason,
                 OnGuardResponseReceived, OnGuardDialogueStreaming, OnGuardStreamReset);
         });
+    }
+
+    private System.Collections.IEnumerator DeliverTutorialPresetReplyRoutine(string playerText, bool usedClue)
+    {
+        yield return new WaitForSeconds(0.55f);
+        var presetResponse = bridge.CreateTutorialPresetResponse(playerText, usedClue);
+        OnGuardResponseReceived(presetResponse);
     }
 
     private void OnGuardDialogueStreaming(string dialogue)
@@ -321,6 +346,12 @@ public class LLM_Minigame_Manager : MonoBehaviour
 
         System.Action onDialogueFinished = () =>
         {
+            if (tutorial != null && tutorial.IsActive)
+            {
+                tutorial.NotifyPresetReplyFinished();
+                return;
+            }
+
             if (response.isDeadEnd && !deadEndIgnoredThisSession)
             {
                 TriggerDeadEndModal(response.deadEndReason);
@@ -399,6 +430,7 @@ public class LLM_Minigame_Manager : MonoBehaviour
     public void OnTabRequested()
     {
         if (bridge != null && bridge.IsOfflineFallbackMode) return;
+        if (tutorial != null && !tutorial.AllowTab()) return;
         if (isReviewOpen || !CanPlayerInteract()) return;
         uiController.ExecutePropToggle();
     }
@@ -537,6 +569,35 @@ public class LLM_Minigame_Manager : MonoBehaviour
                 uiController.FocusInputFieldSafe();
             }
         }
+    }
+
+    public bool IsTutorialRunning => tutorial != null && tutorial.IsActive;
+
+    public void CheatSkipTutorial()
+    {
+        if (tutorial == null || !tutorial.IsActive) return;
+        tutorial.CancelTutorial();
+        if (playerBubble != null) playerBubble.SnapClosed();
+        SetState(LLM_Minigame_State.PlayerInput);
+        if (propController != null && !propController.IsClipboardActive())
+            propController.SetupInitialState(false);
+        if (propController != null)
+            propController.TransitionUnavailableToActive(() =>
+            {
+                uiController.FocusInputFieldSafe();
+                uiController.RefreshPromptState();
+                uiController.ShowPlayerTurnButtons();
+            });
+    }
+
+    public void CheatAddTrust(float amount)
+    {
+        if (trustMeter == null || currentState == LLM_Minigame_State.GameWonModal || currentState == LLM_Minigame_State.TransitionLock)
+            return;
+        if (tutorial != null && tutorial.IsActive) tutorial.CancelTutorial();
+        trustMeter.ChangeTrust(amount);
+        if (trustMeter.GetCurrentTrust() >= 100f)
+            TriggerWin();
     }
 
     private void TriggerWin()

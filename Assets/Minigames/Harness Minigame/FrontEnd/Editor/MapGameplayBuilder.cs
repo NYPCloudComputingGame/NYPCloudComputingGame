@@ -299,19 +299,19 @@ public static class MapGameplayBuilder
         var harnessNpc = Station(gen, Find("meeting") ?? Find("staff") ?? lobby, "Station - Harness Game", "Harness Game", new Color32(64, 160, 255, 255), "Harness Game",
             new[]
             {
-                ("Pixel", "The booth website crashed too. Right now our homepage just says 'Error 503'. Not the vibe."),
-                ("Pixel", "Good news: an AI website builder in the cloud can rebuild the whole page in seconds."),
-                ("Pixel", "Bad news: AI only does exactly what you tell it. I once asked it to 'make it pop' and it made a website about popcorn."),
-                ("Pixel", "The instructions you give an AI are called a harness. Set it up properly and we're back online!"),
+                ("Ashley", "The booth website crashed too. Right now our homepage just says 'Error 503'. Not the vibe."),
+                ("Ashley", "Good news: an AI website builder in the cloud can rebuild the whole page in seconds."),
+                ("Ashley", "Bad news: AI only does exactly what you tell it. I once asked it to 'make it pop' and it made a website about popcorn."),
+                ("Ashley", "The instructions you give an AI are called a harness. Set it up properly and we're back online!"),
             });
 
         Story(harnessNpc, "Harness Game", new[]
         {
-            ("Pixel", "Our booth website is broken too, but it runs on everything else."),
-            ("Pixel", "Fix the booth screens, the showcase video and BYTE first. Then come back and we'll rebuild the site together!"),
+            ("Ashley", "Our booth website is broken too, but it runs on everything else."),
+            ("Ashley", "Fix the booth screens, the showcase video and BYTE first. Then come back and we'll rebuild the site together!"),
         }, new[]
         {
-            ("Pixel", "The booth website is live again, and the page you built is on it. Not a popcorn website in sight!"),
+            ("Ashley", "The booth website is live again, and the page you built is on it. Not a popcorn website in sight!"),
         });
 
         // ---------- story screens: show what the Traffic Storm broke, and light up as quests are fixed ----------
@@ -1325,7 +1325,7 @@ public static class MapGameplayBuilder
         if (n.Contains("ray")) return "teacher-clipboard-idle.png";
         if (n.Contains("file transfer") || n.Contains("archie")) return "student-headphones-idle.png";
         if (n.Contains("wire") || n.Contains("technician")) return "teacher-cardigan-idle.png";
-        if (n.Contains("harness") || n.Contains("pixel")) return "teacher-bun-idle.png";
+        if (n.Contains("harness") || n.Contains("ashley")) return "teacher-bun-idle.png";
         return null;
     }
 
@@ -1447,7 +1447,7 @@ public static class MapGameplayBuilder
         var n = displayName.ToLower();
         string key = n.Contains("nimbus") ? "npc_guide" : n.Contains("byte") ? "npc_byte" : n.Contains("ray") ? "npc_ray"
             : n.Contains("file transfer") || n.Contains("archie") ? "npc_archie" : n.Contains("wire") || n.Contains("technician") ? "npc_technician"
-            : n.Contains("harness") || n.Contains("pixel") ? "npc_pixel" : "npc_student";
+            : n.Contains("harness") || n.Contains("ashley") ? "npc_pixel" : "npc_student";
         return PixelArt(NPC_ART + key + ".png");
     }
 

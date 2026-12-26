@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// Plays a short idle loop on a UI Image (e.g. Pixel's portrait in the Harness game). Added by
+// plays a short idle loop on a ui image such as ashley portrait in the harness game
 // Tools > Open House > Decorate Harness screens.
 public class UIIdleAnim : MonoBehaviour
 {

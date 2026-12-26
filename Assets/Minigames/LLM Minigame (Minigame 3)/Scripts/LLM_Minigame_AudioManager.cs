@@ -1,5 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 public class LLM_Minigame_AudioManager : MonoBehaviour
 {
@@ -50,6 +56,49 @@ public class LLM_Minigame_AudioManager : MonoBehaviour
 
     private Coroutine bgmFadeRoutine;
     private int voiceBlipCounter = 0;
+    private readonly List<RaycastResult> hoverHits = new List<RaycastResult>();
+    private Selectable lastHovered;
+    private float lastHoverTime = -1f;
+
+    private void Update()
+    {
+        // fallback hover sound when llm scene is launched standalone without gameaudio
+        if (GameAudio.Instance != null || !isAudioEnabled || sfxSource == null || uiButtonClick == null) return;
+        var es = EventSystem.current;
+        if (es == null) return;
+
+        Vector2 pointerPos;
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current == null) return;
+        pointerPos = Mouse.current.position.ReadValue();
+#else
+        if (!Input.mousePresent) return;
+        pointerPos = Input.mousePosition;
+#endif
+
+        hoverHits.Clear();
+        es.RaycastAll(new PointerEventData(es) { position = pointerPos }, hoverHits);
+        Selectable hovered = null;
+        if (hoverHits.Count > 0)
+        {
+            var sel = hoverHits[0].gameObject.GetComponentInParent<Selectable>();
+            if (sel != null && sel.IsInteractable() && (sel is Button || sel is Toggle || sel is TMPro.TMP_Dropdown))
+                hovered = sel;
+        }
+        if (hovered != lastHovered)
+        {
+            lastHovered = hovered;
+            if (hovered != null && Time.unscaledTime - lastHoverTime > 0.04f)
+            {
+                lastHoverTime = Time.unscaledTime;
+                sfxSource.Stop();
+                sfxSource.clip = uiButtonClick;
+                sfxSource.pitch = 1.32f;
+                sfxSource.volume = 0.22f;
+                sfxSource.Play();
+            }
+        }
+    }
 
     public void SetAudioEnabled(bool isEnabled)
     {
