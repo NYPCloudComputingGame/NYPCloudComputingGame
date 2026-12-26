@@ -7,9 +7,10 @@ public class CampusStoryDirector : MonoBehaviour
 {
     public static CampusStoryDirector Instance { get; private set; }
     public static bool IsOpeningCutsceneRunning { get; private set; }
-    public static bool IsQuestHudUnlocked { get; private set; } = true;
-    public static bool IsFullTeleportUnlocked { get; private set; } = true;
+    public static bool IsQuestHudUnlocked { get; private set; } = false;
+    public static bool IsFullTeleportUnlocked { get; private set; } = false;
     public static bool ShowQuestOpenPrompt { get; private set; }
+    public static bool ShowMinimapGuideHint { get; private set; }
 
     static bool playedOpeningThisSession;
     static bool playedCorridorTip;
@@ -58,6 +59,7 @@ public class CampusStoryDirector : MonoBehaviour
         IsQuestHudUnlocked = false;
         IsFullTeleportUnlocked = false;
         ShowQuestOpenPrompt = false;
+        ShowMinimapGuideHint = false;
         var qp = FindFirstObjectByType<QuestPanelUI>(FindObjectsInactive.Include);
         if (qp != null) qp.ResetForNewVisitor();
         if (Instance != null)
@@ -72,6 +74,38 @@ public class CampusStoryDirector : MonoBehaviour
         ShowQuestOpenPrompt = false;
     }
 
+    public static void UnlockStoryProgressCheat()
+    {
+        if (Instance != null)
+        {
+            Instance.StopAllCoroutines();
+            Instance.CleanupTempActors();
+        }
+        if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning)
+            DialogueManager.Instance.ForceStopForSceneChange();
+        playedOpeningThisSession = true;
+        playedCorridorTip = true;
+        playedIntersectionCutscene = true;
+        talkedToLobbyNimbus = true;
+        IsOpeningCutsceneRunning = false;
+        IsQuestHudUnlocked = true;
+        IsFullTeleportUnlocked = true;
+        ShowQuestOpenPrompt = false;
+        ShowMinimapGuideHint = false;
+        PlayerPrefs.SetInt(MetNimbusKey(PlayerId), 1);
+        PlayerPrefs.Save();
+        var qp = FindFirstObjectByType<QuestPanelUI>(FindObjectsInactive.Include);
+        if (qp != null) qp.RevealCollapsedFromLeft();
+    }
+
+    public void CancelActiveRoutinesForMenu()
+    {
+        StopAllCoroutines();
+        CleanupTempActors();
+        IsOpeningCutsceneRunning = false;
+        ShowMinimapGuideHint = false;
+    }
+
     public static void OnLobbyNimbusTalked()
     {
         if (talkedToLobbyNimbus) return;
@@ -79,6 +113,7 @@ public class CampusStoryDirector : MonoBehaviour
         IsQuestHudUnlocked = true;
         IsFullTeleportUnlocked = true;
         ShowQuestOpenPrompt = true;
+        ShowMinimapGuideHint = false;
         PlayerPrefs.SetInt(MetNimbusKey(PlayerId), 1);
         PlayerPrefs.Save();
         // reveal the quest menu tab and show the one time open prompt after talking to nimbus
@@ -119,15 +154,20 @@ public class CampusStoryDirector : MonoBehaviour
 
     void TryTriggerIfGameActive()
     {
-        var fe = FrontEndUI.Instance;
-        if (fe == null || fe.frontEndRoot == null || !fe.frontEndRoot.activeInHierarchy)
-        {
-            OnGameStarted();
-        }
+        // never auto start the game if main menu exists in the scene or is opening
+        if (QuestNavigator.PendingReopenMinigames || FrontEndUI.IsMenuInputLocked) return;
+        var fe = FrontEndUI.Instance ?? FindFirstObjectByType<FrontEndUI>(FindObjectsInactive.Include);
+        if (fe != null) return;
+        OnGameStarted();
     }
 
     void OnGameStarted()
     {
+        // double check main menu is actually closed before starting gameplay
+        if (QuestNavigator.PendingReopenMinigames) return;
+        var fe = FrontEndUI.Instance;
+        if (fe != null && fe.frontEndRoot != null && fe.frontEndRoot.activeInHierarchy) return;
+
         // someone else logged in on this device: their story starts from their own save, not the last player's
         if (storyPlayerId != null && storyPlayerId != PlayerId && !IsOpeningCutsceneRunning)
         {
@@ -164,13 +204,16 @@ public class CampusStoryDirector : MonoBehaviour
         IsQuestHudUnlocked = false;
         IsFullTeleportUnlocked = false;
         ShowQuestOpenPrompt = false;
+        ShowMinimapGuideHint = false;
         StartCoroutine(PlayCorridorOpeningRoutine());
     }
 
     void Update()
     {
         if (!playedOpeningThisSession || IsOpeningCutsceneRunning) return;
-        if (ScreenFader.IsTransitioning) return;
+        if (ScreenFader.IsTransitioning || QuestNavigator.PendingReopenMinigames || FrontEndUI.IsMenuInputLocked) return;
+        var fe = FrontEndUI.Instance;
+        if (fe != null && fe.frontEndRoot != null && fe.frontEndRoot.activeInHierarchy) return;
         if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning) return;
         if (OHPopup.IsOpen || PauseMenu.IsPaused || PauseMenu.MapOpen) return;
 
@@ -269,7 +312,7 @@ public class CampusStoryDirector : MonoBehaviour
                 "Come talk to me by my spot when you are ready — and keep an eye out for clues around the labs to make convincing Mr. Tan way easier!"
             });
 
-        TryStationArrivalCheck(playerZone, playerPos, "Station - Harness Game", "Harness Game", "Pixel",
+        TryStationArrivalCheck(playerZone, playerPos, "Station - Harness Game", "Harness Game", "Ashley",
             new[]
             {
                 "Heya! Guessing Bez sent you to check on our booth website?",
@@ -404,6 +447,15 @@ public class CampusStoryDirector : MonoBehaviour
 
     IEnumerator PlayCorridorOpeningRoutine()
     {
+        // abort immediately if main menu is open or reopening
+        var feCheck = FrontEndUI.Instance;
+        if (QuestNavigator.PendingReopenMinigames || (feCheck != null && feCheck.frontEndRoot != null && feCheck.frontEndRoot.activeInHierarchy))
+        {
+            playedOpeningThisSession = false;
+            IsOpeningCutsceneRunning = false;
+            yield break;
+        }
+
         // wait until front end overlay finishes fading out and closing
         float wait = 0f;
         while (wait < 4f)
@@ -569,7 +621,8 @@ public class CampusStoryDirector : MonoBehaviour
         dm.StartDialogue(new List<DialogueLine> { line, line2 }, () => done = true, "You spot Bez down in the lobby. Follow the minimap path to go talk to him.");
         while (!done) yield return null;
 
-        // set minimap pathfinding objective to nimbus in the lobby
+        // set minimap pathfinding objective to bez in the lobby and point at the minimap until player talks to him
+        if (!talkedToLobbyNimbus) ShowMinimapGuideHint = true;
         if (QuestNavigator.Instance != null)
             QuestNavigator.Instance.Track(EndGameFlow.MeetNimbus);
     }
@@ -584,14 +637,14 @@ public class CampusStoryDirector : MonoBehaviour
             new DialogueLine
             {
                 speakerName = "Narrator",
-                sentence = "Only Pixel's Harness station is left. Finish that and the e-certificate is mine!",
+                sentence = "Only Ashley's Harness station is left. Finish that and the e-certificate is mine!",
                 displayMode = DialogueDisplayMode.Narrator,
                 typingSpeed = 0.024f
             }
         };
 
         bool done = false;
-        dm.StartDialogue(lines, () => done = true, "Only Pixel's Harness station is left before you can claim your e-certificate.");
+        dm.StartDialogue(lines, () => done = true, "Only Ashley's Harness station is left before you can claim your e-certificate.");
         while (!done) yield return null;
 
         if (QuestNavigator.Instance != null)
@@ -857,7 +910,7 @@ public class CampusStoryDirector : MonoBehaviour
         {
             QuestNpcState.Line("Bez", "Oh, it is you from the hallway! Sorry about panicking earlier, I am Bez from the Cloud Computing Club."),
             QuestNpcState.Line("Bez", "Wait... you actually know a bit about computers and want to help us fix the showcase?"),
-            QuestNpcState.Line("Bez", "Seriously?! You are a lifesaver. Three stations are down across Level 3 — help Ada, Denni, and Wei Li. Pixel has a bonus job for you after that!"),
+            QuestNpcState.Line("Bez", "Seriously?! You are a lifesaver. Three stations are down across Level 3 — help Ada, Denni, and Wei Li. Ashley has a bonus job for you after that!"),
             QuestNpcState.Line("Bez", "Bring the NYP Cloud Network back to 100 percent and you will unlock the Hall of Fame plus your Open House e-certificate!"),
             QuestNpcState.Line("Bez", "I unlocked the top-left Quest and Teleport menu so you can jump straight to each room. Look out for notes and clues around the labs too!")
         };
@@ -886,7 +939,7 @@ public class CampusStoryDirector : MonoBehaviour
         return new List<DialogueLine>
         {
             QuestNpcState.Line("Bez", "Still catching my breath here! Open the top-left Quest menu to jump straight to any broken station."),
-            QuestNpcState.Line("Bez", "Help Ada, Denni, and Wei Li get their stations back up first — once those three are green, Pixel's bonus game unlocks!")
+            QuestNpcState.Line("Bez", "Help Ada, Denni, and Wei Li get their stations back up first — once those three are green, Ashley's bonus game unlocks!")
         };
     }
 
@@ -1013,24 +1066,24 @@ public class CampusStoryDirector : MonoBehaviour
         ApplyQuestNpc("Station - Harness Game",
             intro: new List<DialogueLine>
             {
-                QuestNpcState.Line("Pixel", "Nice, ready to save our booth site while I finish my Chagee? Respect for fixing the other stations."),
-                QuestNpcState.Line("Pixel", "Since the page is stuck on Error 503, we are using an AI website builder in the cloud to rebuild it."),
-                QuestNpcState.Line("Pixel", "Catch is, AI follows its harness, which is just the rules and instructions you give it."),
-                QuestNpcState.Line("Pixel", "Tell it to make it pop and it literally adds popcorn GIFs. Want to help me write a clean brief?")
+                QuestNpcState.Line("Ashley", "Nice, ready to save our booth site while I finish my Chagee? Respect for fixing the other stations."),
+                QuestNpcState.Line("Ashley", "Since the page is stuck on Error 503, we are using an AI website builder in the cloud to rebuild it."),
+                QuestNpcState.Line("Ashley", "Catch is, AI follows its harness, which is just the rules and instructions you give it."),
+                QuestNpcState.Line("Ashley", "Tell it to make it pop and it literally adds popcorn GIFs. Want to help me write a clean brief?")
             },
             reentry: new List<DialogueLine>
             {
-                QuestNpcState.Line("Pixel", "Website is still throwing 503s while my ice melts. Want to jump back in and fix the prompt?")
+                QuestNpcState.Line("Ashley", "Website is still throwing 503s while my ice melts. Want to jump back in and fix the prompt?")
             },
             locked: new List<DialogueLine>
             {
-                QuestNpcState.Line("Pixel", "Yeah, all the warning lights are blinking red and our booth site just says Error 503."),
-                QuestNpcState.Line("Pixel", "Nothing to stress yet though — my site depends on Algorithm Chef, Denni's showcase network, and BYTE. Help them first, then come back to me!")
+                QuestNpcState.Line("Ashley", "Yeah, all the warning lights are blinking red and our booth site just says Error 503."),
+                QuestNpcState.Line("Ashley", "Nothing to stress yet though — my site depends on Algorithm Chef, Denni's showcase network, and BYTE. Help them first, then come back to me!")
             },
             done: new List<DialogueLine>
             {
-                QuestNpcState.Line("Pixel", "Clean layout, zero errors, and not a single popcorn GIF. Honestly, best Open House rescue ever."),
-                QuestNpcState.Line("Pixel", "Let me pull your custom prompt screen back up in case you want to copy it or publish it on SUMO!")
+                QuestNpcState.Line("Ashley", "Clean layout, zero errors, and not a single popcorn GIF. Honestly, best Open House rescue ever."),
+                QuestNpcState.Line("Ashley", "Let me pull your custom prompt screen back up in case you want to copy it or publish it on SUMO!")
             });
     }
 

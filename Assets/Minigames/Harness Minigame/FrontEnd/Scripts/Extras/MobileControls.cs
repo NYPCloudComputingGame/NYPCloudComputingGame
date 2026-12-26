@@ -14,6 +14,12 @@ public class MobileControls : MonoBehaviour
 
     static bool editorForce;
 
+    public static void SetMobileMode(bool on)
+    {
+        editorForce = on;
+        IsMobileActive = on;
+    }
+
     Canvas rootCanvas;
     RectTransform canvasRect;
     GameObject container;

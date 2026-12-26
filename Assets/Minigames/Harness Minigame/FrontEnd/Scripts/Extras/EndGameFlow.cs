@@ -50,13 +50,42 @@ public class EndGameFlow : MonoBehaviour
         if (Announced || HallLocked) yield break;
         Announced = true;
         WaitingForNimbus = true;
-        // let visitors jump straight to lobby nimbus or stay and use the flashing button later
-        OHPopup.Ask("ALL QUESTS COMPLETE!",
-            "You brought the whole NYP Cloud back to 100% - amazing work, Junior Cloud Engineer!\n\n" +
-            "Head back to <b>Bez in the Lobby</b> to wrap up your visit.",
-            "Go to Bez", "Stay here",
-            TeleportToNimbus,
-            () => { if (QuestNavigator.Instance != null) QuestNavigator.Instance.Track(MeetNimbus); });
+        // offer go to bez try build a website bonus if unfinished or stay here
+        if (BonusLeft())
+        {
+            OHPopup.Ask3("ALL QUESTS COMPLETE!",
+                "You brought the whole NYP Cloud back to 100% - amazing work, Junior Cloud Engineer!\n\n" +
+                "Head back to <b>Bez in the Lobby</b> to wrap up, or try Ashley's bonus <b>Build a Website</b> minigame!",
+                "Go to Bez", "Build a Website", "Stay here",
+                TeleportToNimbus,
+                TeleportToBonusHarness,
+                () => { if (QuestNavigator.Instance != null) QuestNavigator.Instance.Track(MeetNimbus); });
+        }
+        else
+        {
+            OHPopup.Ask("ALL QUESTS COMPLETE!",
+                "You brought the whole NYP Cloud back to 100% - amazing work, Junior Cloud Engineer!\n\n" +
+                "Head back to <b>Bez in the Lobby</b> to wrap up your visit.",
+                "Go to Bez", "Stay here",
+                TeleportToNimbus,
+                () => { if (QuestNavigator.Instance != null) QuestNavigator.Instance.Track(MeetNimbus); });
+        }
+    }
+
+    public static void TeleportToBonusHarness()
+    {
+        BonusAccepted = true;
+        WaitingForNimbus = true;
+        var qp = FindFirstObjectByType<QuestPanelUI>(FindObjectsInactive.Include);
+        if (qp != null) qp.CollapseForTeleport();
+        var nav = QuestNavigator.Instance;
+        var area = MapArea.ForQuest("Harness Game");
+        if (area != null)
+        {
+            PlayerTeleport.To(area.SpawnPosition, area.areaName, true);
+            if (nav != null) nav.Track("Harness Game");
+        }
+        else if (nav != null) nav.GoToQuest("Harness Game");
     }
 
     public static void TeleportToNimbus()
@@ -99,28 +128,14 @@ public class EndGameFlow : MonoBehaviour
         return qm != null && qm.quests.Exists(q => QuestManager.IsOptional(q) && !q.completed && qm.IsUnlocked(q));
     }
 
-    // 1. the optional Harness Game
+    // 1. the optional Build a Website bonus game
     void AskBonus()
     {
         OHPopup.Ask("BONUS GAME?",
             "Thanks for saving the Open House!\n\n" +
-            "Want to visit Pixel for the bonus <b>Harness Game</b>? You brief an AI to rebuild the booth website - it's optional.",
-            "Go to Harness Room", "No thanks",
-            () =>
-            {
-                BonusAccepted = true;
-                WaitingForNimbus = true;      // changed their mind on the way? bez still has the ending for them
-                var qp = FindFirstObjectByType<QuestPanelUI>(FindObjectsInactive.Include);
-                if (qp != null) qp.CollapseForTeleport();
-                var nav = QuestNavigator.Instance;
-                var area = MapArea.ForQuest("Harness Game");
-                if (area != null)
-                {
-                    PlayerTeleport.To(area.SpawnPosition, area.areaName, true);
-                    if (nav != null) nav.Track("Harness Game");
-                }
-                else if (nav != null) nav.GoToQuest("Harness Game");
-            },
+            "Want to visit Ashley for the bonus <b>Build a Website</b> minigame? You brief an AI to rebuild the booth website - it's optional.",
+            "Go to Ashley", "No thanks",
+            TeleportToBonusHarness,
             () => StartCoroutine(AfterPopup(AskCourses)));
     }
 
@@ -166,28 +181,6 @@ public class EndGameFlow : MonoBehaviour
 
     void Update()
     {
-#if UNITY_EDITOR
-        // editor testing only: F9 = finish every quest and show the end-of-game question
-        bool f9;
-#if ENABLE_INPUT_SYSTEM
-        f9 = UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f9Key.wasPressedThisFrame;
-#else
-        f9 = Input.GetKeyDown(KeyCode.F9);
-#endif
-        if (f9 && QuestManager.Instance != null)
-        {
-            foreach (var q in QuestManager.Instance.quests) if (!q.completed) QuestManager.Instance.CompleteQuest(q.questName);
-            PendingAsk = true; AskSoon();
-        }
-        // F10 = preview the in-game SUMO panel
-        bool f10;
-#if ENABLE_INPUT_SYSTEM
-        f10 = UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f10Key.wasPressedThisFrame;
-#else
-        f10 = Input.GetKeyDown(KeyCode.F10);
-#endif
-        if (f10) SumoEmbed.Open(SumoSettings.Url);
-#endif
         if (!HallLocked) return;
         float left = endsAt - Time.unscaledTime;
         if (timerText != null)

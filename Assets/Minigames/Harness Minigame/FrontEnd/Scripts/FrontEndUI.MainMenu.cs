@@ -53,7 +53,7 @@ public partial class FrontEndUI
     {
         new MinigameEntry
         {
-            title = "VPC FIREWALL",
+            title = "STOP THE HACK",
             station = "Denni's Showcase Room",
             description = "Slice hacked lab wires to quarantine breaches and route clean cloud bypass links.",
             sceneName = "FileTransferGame",
@@ -62,7 +62,7 @@ public partial class FrontEndUI
         },
         new MinigameEntry
         {
-            title = "LLM MINIGAME",
+            title = "CONVINCE THE AI",
             station = "Mr. Tan's Server Room",
             description = "Convince Mr. Tan's AI terminal with clear context, honest prompts, and campus clues.",
             sceneName = "LLM_Minigame",
@@ -71,16 +71,16 @@ public partial class FrontEndUI
         },
         new MinigameEntry
         {
-            title = "HARNESS",
-            station = "Pixel's Booth Website",
-            description = "Build a safe AI prompt harness to rescue Pixel's crashed NYP Open House booth page.",
+            title = "BUILD A WEBSITE",
+            station = "Ashley's Booth Website",
+            description = "Build a safe AI prompt harness to rescue Ashley's crashed NYP Open House booth page.",
             sceneName = "Harness_Minigame",
             previewPath = "MainMenu/Previews/preview_harness",
             accent = new Color32(114, 198, 255, 255)
         },
         new MinigameEntry
         {
-            title = "ALGORITHM CHEF",
+            title = "CAREER MATCH",
             station = "Ada's Coding Kitchen",
             description = "Each student wants 3 skills. Recommend the cards that match and reject the rest, even IT ones.",
             sceneName = "AlgorithmChef",

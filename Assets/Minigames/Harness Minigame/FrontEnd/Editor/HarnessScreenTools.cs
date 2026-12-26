@@ -7,15 +7,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Tools > Open House > Decorate Harness screens
-// Fills the Harness game's empty spots: Pixel (the web developer NPC) in the portrait boxes, a name tag, and on the
-// first (story) screen a crashed booth website ("503") with Pixel standing next to it.
-// Safe to run again: it replaces what it added last time. Saves Harness_Minigame.unity and goes back to the map.
+// fills the harness game empty spots with ashley portrait and crashed booth website
 public static class HarnessScreenTools
 {
     const string SCENE = "Assets/Scenes/Harness_Minigame.unity";
     const string MAP = "Assets/Scenes/newmap.unity";
-    const string PIXEL = "Assets/OpenHouse/Art/Characters/teacher-bun-idle.png";
+    const string ASHLEY = "Assets/OpenHouse/Art/Characters/teacher-bun-idle.png";
     const string DECOR = "Story Scene (Open House)";
 
     [MenuItem("Tools/Open House/Decorate Harness screens")]
@@ -25,8 +22,8 @@ public static class HarnessScreenTools
         var back = SceneManager.GetActiveScene().path;
         var scene = EditorSceneManager.OpenScene(SCENE, OpenSceneMode.Single);
 
-        var frames = AssetDatabase.LoadAllAssetsAtPath(PIXEL).OfType<Sprite>().OrderBy(s => s.name).ToArray();
-        if (frames.Length == 0) { Debug.LogWarning("[Harness] No Pixel frames - run Build Map Gameplay once first (it slices the character sheets)."); }
+        var frames = AssetDatabase.LoadAllAssetsAtPath(ASHLEY).OfType<Sprite>().OrderBy(s => s.name).ToArray();
+        if (frames.Length == 0) { Debug.LogWarning("[Harness] No Ashley frames - run Build Map Gameplay once first (it slices the character sheets)."); }
 
         var hm = Object.FindFirstObjectByType<HarnessMinigame>(FindObjectsInactive.Include);
         if (hm == null) { Debug.LogWarning("[Harness] No HarnessMinigame in " + SCENE); return; }
@@ -53,7 +50,7 @@ public static class HarnessScreenTools
                 f.GetComponent<Image>().color = new Color32(20, 27, 46, 255);
                 f.GetComponent<Image>().raycastTarget = false;
             }
-            t.name = "NPC_Portrait - Pixel";
+            t.name = "NPC_Portrait - Ashley";
         }
 
         // story screen
@@ -76,20 +73,20 @@ public static class HarnessScreenTools
             Label("Sub", page, 0, 305, 1168, 50, "Too many visitors at once - the booth page crashed.", 32, new Color32(110, 116, 134, 255), TextAlignmentOptions.Center);
             for (int i = 0; i < 5; i++) Box("Broken block", page, 160 + i * 180, 390, 150, 40, new Color32(222, 220, 212, 255));
 
-            // Pixel, worried, next to it
+            // ashley worried next to it
             if (frames.Length > 0)
             {
-                var px = Box("Pixel", root, 1530, 360, 300, 300, Color.white);
+                var px = Box("Ashley", root, 1530, 360, 300, 300, Color.white);
                 var img = px.GetComponent<Image>(); img.sprite = frames[0]; img.preserveAspect = true; img.raycastTarget = false;
                 var anim = px.gameObject.AddComponent<UIIdleAnim>(); anim.target = img; anim.frames = frames;
-                Label("Name", root, 1530, 660, 300, 50, "Pixel", 38, new Color32(245, 192, 74, 255), TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
+                Label("Name", root, 1530, 660, 300, 50, "Ashley", 38, new Color32(245, 192, 74, 255), TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
                 Label("Role", root, 1490, 706, 380, 40, "Web Developer", 26, new Color32(174, 184, 218, 255), TextAlignmentOptions.Center);
             }
         }
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        Debug.Log("[Harness] Decorated the Harness screens (Pixel portraits + crashed website on the story screen).");
+        Debug.Log("[Harness] Decorated the Harness screens (Ashley portraits + crashed website on the story screen).");
         EditorSceneManager.OpenScene(string.IsNullOrEmpty(back) ? MAP : back, OpenSceneMode.Single);
     }
 

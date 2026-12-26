@@ -55,7 +55,7 @@ public class QuestPanelUI : MonoBehaviour
     bool built;
     TMP_Text teleportHintText;
 
-    class Row { public Quest quest; public Image img; public TMP_Text label; public GameObject cursor; public Coroutine flash; }
+    class Row { public Quest quest; public Image img; public TMP_Text label; public GameObject cursor; public Coroutine flash; public UIHoverFilter hoverFilter; }
 
     void Start()
     {
@@ -73,7 +73,10 @@ public class QuestPanelUI : MonoBehaviour
         var questLabels = new List<TMP_Text>();
         foreach (var r in rows) if (r.label) questLabels.Add(r.label);
         MatchSize(questLabels, 18f, 30f);
-        SetCollapsed(!InMap() || !CampusStoryDirector.IsQuestHudUnlocked, true);
+        // always start collapsed so a new player sees the open quests prompt after talking to bez
+        SetCollapsed(true, true);
+        AttachTabHoverFeedback(collapseTab);
+        AttachTabHoverFeedback(expandTab);
         if (QuestManager.Instance != null) QuestManager.Instance.OnQuestsChanged += Refresh;
         if (QuestNavigator.Instance != null) QuestNavigator.Instance.OnTrackChanged += Refresh;
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -93,9 +96,27 @@ public class QuestPanelUI : MonoBehaviour
 
     void OnSceneLoaded(Scene s, LoadSceneMode m)
     {
-        // open quest menu automatically when returning to map from a minigame
-        bool shouldOpen = InMap() && CampusStoryDirector.IsQuestHudUnlocked;
+        // keep quest menu collapsed until the player explicitly opens it or after first prompt is dismissed
+        bool shouldOpen = InMap() && CampusStoryDirector.IsQuestHudUnlocked && !CampusStoryDirector.ShowQuestOpenPrompt;
         SetCollapsed(!shouldOpen, true);
+    }
+
+    void AttachTabHoverFeedback(GameObject tab)
+    {
+        if (tab == null) return;
+        var rt = tab.GetComponent<RectTransform>();
+        var img = tab.GetComponent<Image>();
+        var trig = tab.GetComponent<EventTrigger>() ?? tab.AddComponent<EventTrigger>();
+        AddTrigger(trig, EventTriggerType.PointerEnter, () =>
+        {
+            if (rt != null) rt.localScale = Vector3.one * 1.07f;
+            if (img != null) img.color = new Color32(255, 236, 172, 255);
+        });
+        AddTrigger(trig, EventTriggerType.PointerExit, () =>
+        {
+            if (rt != null) rt.localScale = Vector3.one;
+            if (img != null) img.color = Color.white;
+        });
     }
 
     public void ResetForNewVisitor()
@@ -125,8 +146,10 @@ public class QuestPanelUI : MonoBehaviour
                 quest = q,
                 img = go.GetComponent<Image>(),
                 label = go.GetComponentInChildren<TMP_Text>(true),
-                cursor = go.transform.Find("Cursor") ? go.transform.Find("Cursor").gameObject : null
+                cursor = go.transform.Find("Cursor") ? go.transform.Find("Cursor").gameObject : null,
+                hoverFilter = go.GetComponent<UIHoverFilter>() ?? go.AddComponent<UIHoverFilter>()
             };
+            row.hoverFilter.suppressHoverSfx = !qm.IsUnlocked(q);
             if (row.cursor) row.cursor.SetActive(false);
 
             var trig = go.AddComponent<EventTrigger>();
@@ -312,6 +335,7 @@ public class QuestPanelUI : MonoBehaviour
         {
             bool done = r.quest.completed;
             bool locked = !qm.IsUnlocked(r.quest);
+            if (r.hoverFilter != null) r.hoverFilter.suppressHoverSfx = locked;
             r.img.sprite = done ? rowDone : rowNormal;
             r.img.color = locked ? lockedTint : Color.white;
             bool tracked = IsTracked(r);

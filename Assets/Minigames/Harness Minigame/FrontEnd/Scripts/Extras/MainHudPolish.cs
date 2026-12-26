@@ -33,6 +33,9 @@ public class MainHudPolish : MonoBehaviour
     Vector2 minimapRestPos;
     bool hasMinimapRest;
     bool minimapDecorated;
+    bool minimapHovered;
+    GameObject minimapHoverBadge;
+    RectTransform minimapGuideHint;
 
     RectTransform compassArrow;
     Camera smallMinimapCam;
@@ -68,6 +71,9 @@ public class MainHudPolish : MonoBehaviour
         hasMinimapRest = false;
         minimapRect = null;
         minimapDecorated = false;
+        minimapHovered = false;
+        minimapHoverBadge = null;
+        minimapGuideHint = null;
         compassArrow = null;
         mapKeycapBadge = null;
         dialogueBoxImg = null;
@@ -484,7 +490,11 @@ public class MainHudPolish : MonoBehaviour
             }
         }
 
-        // open full map when minimap is clicked or tapped
+        // open full map when minimap is clicked or tapped without redundant hover sfx
+        var hoverFilter = minimapRect.GetComponent<UIHoverFilter>();
+        if (hoverFilter == null) hoverFilter = minimapRect.gameObject.AddComponent<UIHoverFilter>();
+        hoverFilter.suppressHoverSfx = true;
+
         var btn = minimapRect.GetComponent<Button>();
         if (btn == null) btn = minimapRect.gameObject.AddComponent<Button>();
         btn.transition = Selectable.Transition.None;
@@ -497,23 +507,67 @@ public class MainHudPolish : MonoBehaviour
             }
         });
 
-        // keycap badge shown on desktop and hidden on mobile
+        // subtle visual open map pill shown when hovering the minimap
+        if (minimapRect.Find("MinimapHoverBadge") == null)
+        {
+            var hb = new GameObject("MinimapHoverBadge", typeof(RectTransform), typeof(Image));
+            hb.transform.SetParent(minimapRect, false);
+            var hrt = hb.GetComponent<RectTransform>();
+            hrt.anchorMin = hrt.anchorMax = new Vector2(0.5f, 0.5f);
+            hrt.sizeDelta = new Vector2(158f, 40f);
+            hrt.anchoredPosition = Vector2.zero;
+            var hImg = hb.GetComponent<Image>();
+            hImg.color = new Color32(15, 22, 40, 225);
+            hImg.raycastTarget = false;
+            var hLbl = OHPopup.Text("Label", hrt, "OPEN MAP", 20, new Color32(245, 192, 74, 255), TextAlignmentOptions.Center);
+            OHPopup.Place(hLbl.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            hLbl.fontStyle = FontStyles.Bold;
+            hLbl.raycastTarget = false;
+            hb.SetActive(false);
+            minimapHoverBadge = hb;
+        }
+        else
+        {
+            minimapHoverBadge = minimapRect.Find("MinimapHoverBadge").gameObject;
+        }
+
+        var mmTrig = minimapRect.GetComponent<UnityEngine.EventSystems.EventTrigger>();
+        if (mmTrig == null) mmTrig = minimapRect.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+        mmTrig.triggers.Clear();
+        var mmEnter = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
+        mmEnter.callback.AddListener(_ =>
+        {
+            minimapHovered = true;
+            if (minimapHoverBadge != null) minimapHoverBadge.SetActive(true);
+        });
+        var mmExit = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerExit };
+        mmExit.callback.AddListener(_ =>
+        {
+            minimapHovered = false;
+            if (minimapHoverBadge != null) minimapHoverBadge.SetActive(false);
+        });
+        mmTrig.triggers.Add(mmEnter);
+        mmTrig.triggers.Add(mmExit);
+
+        // keycap badge placed cleanly centered below the minimap so it never overlaps the border
         if (minimapRect.Find("MapKeycapBadge") == null)
         {
             var keycapSpr = Resources.Load<Sprite>("PixelHUD/hud_keycap");
             var badge = new GameObject("MapKeycapBadge", typeof(RectTransform), typeof(Image));
             badge.transform.SetParent(minimapRect, false);
             var brt = badge.GetComponent<RectTransform>();
-            brt.anchorMin = brt.anchorMax = brt.pivot = Vector2.zero;
-            brt.sizeDelta = new Vector2(92f, 36f);
-            brt.anchoredPosition = new Vector2(8f, -14f);
+            brt.anchorMin = new Vector2(0.5f, 0f);
+            brt.anchorMax = new Vector2(0.5f, 0f);
+            brt.pivot = new Vector2(0.5f, 1f);
+            brt.sizeDelta = new Vector2(118f, 34f);
+            brt.anchoredPosition = new Vector2(0f, -8f);
 
             var bImg = badge.GetComponent<Image>();
             if (keycapSpr != null) { bImg.sprite = keycapSpr; bImg.type = Image.Type.Sliced; bImg.color = Color.white; }
             else bImg.color = new Color32(11, 15, 28, 255);
             bImg.raycastTarget = false;
 
-            var lbl = OHPopup.Text("Label", brt, "M  MAP", 20, new Color32(245, 192, 74, 255), TextAlignmentOptions.Center);
+            var lbl = OHPopup.Text("Label", brt, "M  MAP", 19, new Color32(245, 192, 74, 255), TextAlignmentOptions.Center);
             OHPopup.Place(lbl.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             lbl.fontStyle = FontStyles.Bold;
             lbl.raycastTarget = false;
@@ -522,6 +576,41 @@ public class MainHudPolish : MonoBehaviour
         else
         {
             mapKeycapBadge = minimapRect.Find("MapKeycapBadge").gameObject;
+            var brt = mapKeycapBadge.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.5f, 0f);
+            brt.anchorMax = new Vector2(0.5f, 0f);
+            brt.pivot = new Vector2(0.5f, 1f);
+            brt.sizeDelta = new Vector2(118f, 34f);
+            brt.anchoredPosition = new Vector2(0f, -8f);
+        }
+
+        // pointing callout shown to the left of the minimap while walking to bez in the opening
+        if (minimapRect.Find("MinimapGuideHint") == null)
+        {
+            var gh = new GameObject("MinimapGuideHint", typeof(RectTransform), typeof(Image));
+            gh.transform.SetParent(minimapRect, false);
+            minimapGuideHint = gh.GetComponent<RectTransform>();
+            minimapGuideHint.anchorMin = new Vector2(0f, 0.5f);
+            minimapGuideHint.anchorMax = new Vector2(0f, 0.5f);
+            minimapGuideHint.pivot = new Vector2(1f, 0.5f);
+            minimapGuideHint.sizeDelta = new Vector2(276f, 56f);
+            minimapGuideHint.anchoredPosition = new Vector2(-18f, 0f);
+
+            var gImg = gh.GetComponent<Image>();
+            var pillSpr = Resources.Load<Sprite>("AlgorithmChef/ac_feedback_pill");
+            if (pillSpr != null) { gImg.sprite = pillSpr; gImg.type = Image.Type.Sliced; gImg.color = Color.white; }
+            else gImg.color = new Color32(20, 27, 46, 245);
+            gImg.raycastTarget = false;
+
+            var gLbl = OHPopup.Text("Label", minimapGuideHint, "FOLLOW MAP TO BEZ >", 20, new Color32(255, 224, 110, 255), TextAlignmentOptions.Center);
+            OHPopup.Place(gLbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 4f), new Vector2(-12f, -4f));
+            gLbl.fontStyle = FontStyles.Bold;
+            gLbl.raycastTarget = false;
+            gh.SetActive(false);
+        }
+        else
+        {
+            minimapGuideHint = minimapRect.Find("MinimapGuideHint") as RectTransform;
         }
 
         // Quest Compass Arrow inside minimap pointing directly toward tracked quest!
@@ -618,15 +707,32 @@ public class MainHudPolish : MonoBehaviour
             }
         }
 
-        // keep minimap comfortably larger on mobile and clear of top bar and interact button
+        // keep minimap comfortably larger on mobile and add subtle hover scale on desktop
         if (minimapRect != null && hasMinimapRest && minimapRect.gameObject.activeInHierarchy)
         {
-            minimapRect.localScale = mobile ? new Vector3(0.96f, 0.96f, 1f) : Vector3.one;
+            float baseMmScale = mobile ? 0.96f : 1f;
+            float targetMmScale = (!mobile && minimapHovered && !hideAllHud) ? baseMmScale * 1.04f : baseMmScale;
+            minimapRect.localScale = Vector3.Lerp(minimapRect.localScale, new Vector3(targetMmScale, targetMmScale, 1f), k);
+            if (hideAllHud && minimapHoverBadge != null && minimapHoverBadge.activeSelf)
+                minimapHoverBadge.SetActive(false);
+
             Vector2 activeMinimapRest = mobile
                 ? new Vector2(-180f - safePad.z, -286f - safePad.w)
                 : minimapRestPos;
             Vector2 target = !hideAllHud ? activeMinimapRest : (activeMinimapRest + new Vector2(440f, 0f));
             minimapRect.anchoredPosition = Vector2.Lerp(minimapRect.anchoredPosition, target, k);
+
+            if (minimapGuideHint != null)
+            {
+                bool showGuide = !hideAllHud && CampusStoryDirector.ShowMinimapGuideHint;
+                if (minimapGuideHint.gameObject.activeSelf != showGuide)
+                    minimapGuideHint.gameObject.SetActive(showGuide);
+                if (showGuide)
+                {
+                    float bobX = Mathf.Sin(Time.unscaledTime * 5f) * 7f;
+                    minimapGuideHint.anchoredPosition = new Vector2(-18f + bobX, 0f);
+                }
+            }
         }
 
         // hide quest menu during minigames and before talking to lobby nimbus

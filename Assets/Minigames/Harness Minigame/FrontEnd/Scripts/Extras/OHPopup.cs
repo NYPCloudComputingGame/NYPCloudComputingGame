@@ -56,6 +56,54 @@ public class OHPopup : MonoBehaviour
         return p;
     }
 
+    // three button card with right primary middle bonus and left secondary choices
+    public static OHPopup Ask3(string title, string body, string primaryText, string middleText, string leftText,
+        Action onPrimary, Action onMiddle, Action onLeft, Color? accent = null)
+    {
+        var p = Create(title, body, null, null, 0f, 0f, primaryText, onPrimary, accent);
+        p.AddThreeButtonLayout(middleText, onMiddle, leftText, onLeft);
+        return p;
+    }
+
+    void AddThreeButtonLayout(string middleText, Action onMiddle, string leftText, Action onLeft)
+    {
+        var main = (RectTransform)button.transform;
+        main.anchoredPosition = new Vector2(316f, 70f);
+        main.sizeDelta = new Vector2(300f, 84f);
+
+        var midRt = Rect("ButtonMid", main.parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(300f, 84f));
+        var midImg = midRt.gameObject.AddComponent<Image>();
+        midImg.color = new Color32(61, 220, 151, 255);
+        var midBtn = midRt.gameObject.AddComponent<Button>();
+        midBtn.targetGraphic = midImg;
+        midBtn.onClick.AddListener(() =>
+        {
+            if (typing) { FinishTyping(); return; }
+            Close(false);
+            onMiddle?.Invoke();
+        });
+        var midLbl = Text("Label", midRt, middleText, 26, Ink, TextAlignmentOptions.Center);
+        Place(midLbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-10f, -4f));
+        midLbl.enableAutoSizing = true; midLbl.fontSizeMin = 18; midLbl.fontSizeMax = 26;
+        midLbl.fontStyle = FontStyles.Bold;
+
+        var leftRt = Rect("ButtonLeft", main.parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-316f, 70f), new Vector2(300f, 84f));
+        var leftImg = leftRt.gameObject.AddComponent<Image>();
+        leftImg.color = new Color32(58, 70, 104, 255);
+        var leftBtn = leftRt.gameObject.AddComponent<Button>();
+        leftBtn.targetGraphic = leftImg;
+        leftBtn.onClick.AddListener(() =>
+        {
+            if (typing) { FinishTyping(); return; }
+            Close(false);
+            onLeft?.Invoke();
+        });
+        var leftLbl = Text("Label", leftRt, leftText, 26, Cream, TextAlignmentOptions.Center);
+        Place(leftLbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-10f, -4f));
+        leftLbl.enableAutoSizing = true; leftLbl.fontSizeMin = 18; leftLbl.fontSizeMax = 26;
+        leftLbl.fontStyle = FontStyles.Bold;
+    }
+
     void AddSecondButton(string text, Action onNo)
     {
         var main = (RectTransform)button.transform;

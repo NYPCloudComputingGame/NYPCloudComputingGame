@@ -184,6 +184,9 @@ public class QuestNavigator : MonoBehaviour
             ShowBanner("Scene not added yet");
             return;
         }
+        // stop any running dialogue so voice blips and cutscenes never bleed into the next scene
+        if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning)
+            DialogueManager.Instance.ForceStopForSceneChange();
         if (ScreenFader.Instance != null) ScreenFader.Instance.LoadScene(scene, loadingText);   // fade through the sky
         else SceneManager.LoadScene(scene);
     }
@@ -198,6 +201,10 @@ public class QuestNavigator : MonoBehaviour
             pendingQuest = null;
             pendingTrack = null;
             pendingReturnPos = null;
+            if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning)
+                DialogueManager.Instance.ForceStopForSceneChange();
+            if (CampusStoryDirector.Instance != null)
+                CampusStoryDirector.Instance.CancelActiveRoutinesForMenu();
             if (FrontEndUI.Instance != null) FrontEndUI.Instance.ReturnFromQuickPlayMinigame();
             return;
         }

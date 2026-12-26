@@ -63,9 +63,9 @@ public class GuideProgress : MonoBehaviour
             };
             bool harnessLeft = left.Exists(s => s.quest == "Harness Game");
             if (harnessLeft && left.Count == 1)
-                lines.Add(QuestNpcState.Line(speaker, "Only the website is left. Pixel is chilling in the " + HarnessRoom() + " sipping Chagee."));
+                lines.Add(QuestNpcState.Line(speaker, "Only the website is left. Ashley is chilling in the " + HarnessRoom() + " sipping Chagee."));
             else if (harnessLeft)
-                lines.Add(QuestNpcState.Line(speaker, "Pixel's site runs on everything else, so fix the other three first. Pick a quest on the left!"));
+                lines.Add(QuestNpcState.Line(speaker, "Ashley's site runs on everything else, so fix the other three first. Pick a quest on the left!"));
             else
                 lines.Add(QuestNpcState.Line(speaker, "Pick a quest on the left and I will send you straight there."));
         }

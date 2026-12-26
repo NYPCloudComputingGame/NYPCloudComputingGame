@@ -48,7 +48,8 @@ public class PlayerMovement : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
 
         bool dialogueLocked = DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueRunning;
-        if (movementBlocked || TypingGuard.IsTyping || dialogueLocked || PauseMenu.MapOpen || ScreenFader.IsTransitioning)
+        bool mainMenuOpen = FrontEndUI.Instance != null && FrontEndUI.Instance.frontEndRoot != null && FrontEndUI.Instance.frontEndRoot.activeInHierarchy;
+        if (movementBlocked || mainMenuOpen || TypingGuard.IsTyping || dialogueLocked || OHPopup.IsOpen || PauseMenu.IsPaused || PauseMenu.MapOpen || ScreenFader.IsTransitioning)
             return;
 
         if (keyboard != null)

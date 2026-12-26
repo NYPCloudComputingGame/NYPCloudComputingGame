@@ -44,13 +44,25 @@ public class QuestManager : MonoBehaviour
     public bool IsOptional(string questName) => IsOptional(quests.Find(x => x.questName == questName));
 
     // display names shown to players while keeping internal quest ids unchanged
-    public static string Shown(string questName) =>
-        questName == "Download/Upload Game" ? "VPC Firewall" : questName == "Wire Game" ? "Algorithm Chef" : questName;
+    public static string Shown(string questName)
+    {
+        if (questName == "Download/Upload Game" || questName == "File Transfer") return "Stop the Hack";
+        if (questName == "Wire Game") return "Career Match";
+        if (questName == "LLM Game") return "Convince the AI";
+        if (questName == "Harness Game") return "Build a Website";
+        return questName;
+    }
+
     public static string ShownText(string text) => string.IsNullOrEmpty(text)
         ? text
-        : text.Replace("Wire Game", "Algorithm Chef")
-              .Replace("Download/Upload Game", "VPC Firewall")
-              .Replace("File Transfer", "VPC Firewall");
+        : text.Replace("Wire Game", "Career Match")
+              .Replace("Algorithm Chef", "Career Match")
+              .Replace("Download/Upload Game", "Stop the Hack")
+              .Replace("File Transfer", "Stop the Hack")
+              .Replace("VPC Firewall", "Stop the Hack")
+              .Replace("LLM Game", "Convince the AI")
+              .Replace("LLM Minigame", "Convince the AI")
+              .Replace("Harness Game", "Build a Website");
 
     // Fired whenever a quest is completed or progress is loaded (quest panel listens to this)
     public event Action OnQuestsChanged;

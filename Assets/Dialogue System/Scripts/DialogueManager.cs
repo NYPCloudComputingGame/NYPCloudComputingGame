@@ -413,9 +413,9 @@ public class DialogueManager : MonoBehaviour
 
         if (portraitPixelShadowImage != null)
         {
-            // visible dark grey silhouette so it stands out over dark walls and bars
+            // uniform dark drop shadow so bright sprites like bez yellow cap do not tint the shadow
             portraitPixelShadowRect = portraitPixelShadowImage.rectTransform;
-            portraitPixelShadowImage.color = new Color32(72, 82, 108, 225);
+            portraitPixelShadowImage.color = new Color32(12, 16, 28, 205);
             portraitPixelShadowImage.preserveAspect = true;
             portraitPixelShadowImage.type = Image.Type.Simple;
             portraitPixelShadowImage.raycastTarget = false;
@@ -598,8 +598,8 @@ public class DialogueManager : MonoBehaviour
         if (s.Contains("mr. tan") || s.Contains("mr tan") || s == "tan")
             return PickExpression(mrTanNeutral, mrTanConvinced, mrTanSus, mrTanThinking, exp);
 
-        // female placeholder for pixel
-        if (s == "pixel" || s.StartsWith("pixel ") || s.Contains("harness"))
+        // female placeholder for ashley
+        if (s == "ashley" || s.StartsWith("ashley ") || s.Contains("harness"))
             return placeholderFemale != null ? placeholderFemale : placeholderMale;
 
         // male placeholder default only for the named main characters
@@ -745,7 +745,7 @@ public class DialogueManager : MonoBehaviour
         else if (s.Contains("mr. tan") || s.Contains("mr tan") || s == "tan") key = "mr_tan";
         else if (s == "denni" || s.StartsWith("denni ") || s == "archie" || s.StartsWith("archie ") || s.Contains("file transfer") || s.Contains("vpc firewall")) key = "file_transfer";
         else if (s == "ada" || s.StartsWith("ada ") || s.Contains("course advisor") || s.Contains("network technician") || s.Contains("wire game")) key = "wire_game_girl";
-        else if (s == "pixel" || s.StartsWith("pixel ") || s.Contains("harness")) key = "harness_game_girl";
+        else if (s == "ashley" || s.StartsWith("ashley ") || s.Contains("harness")) key = "harness_game_girl";
 
         if (string.IsNullOrEmpty(key)) return null;
 
@@ -1577,6 +1577,34 @@ public class DialogueManager : MonoBehaviour
             continuePromptRect.anchoredPosition = new Vector2(promptRestingPos.x, promptRestingPos.y + offsetY);
             yield return null;
         }
+    }
+
+    public void ForceStopForSceneChange()
+    {
+        // stop all dialogue typing and cutscene routines immediately before switching scenes
+        isDialogueRunning = false;
+        isDialogueClosing = false;
+        isTyping = false;
+        isRunningCutsceneEvent = false;
+        isSkipping = false;
+        cameraWasOverridden = false;
+        onCompleteCallback = null;
+        customSkipSummary = null;
+
+        if (lineSequenceRoutine != null) { StopCoroutine(lineSequenceRoutine); lineSequenceRoutine = null; }
+        if (typingRoutine != null) { StopCoroutine(typingRoutine); typingRoutine = null; }
+        if (entryRoutine != null) { StopCoroutine(entryRoutine); entryRoutine = null; }
+        if (boxMorphRoutine != null) { StopCoroutine(boxMorphRoutine); boxMorphRoutine = null; }
+        if (portraitAnimRoutine != null) { StopCoroutine(portraitAnimRoutine); portraitAnimRoutine = null; }
+        if (portraitBlinkRoutine != null) { StopCoroutine(portraitBlinkRoutine); portraitBlinkRoutine = null; }
+        if (promptBobRoutine != null) { StopCoroutine(promptBobRoutine); promptBobRoutine = null; }
+        for (int i = 0; i < parallelEventRoutines.Count; i++)
+            if (parallelEventRoutines[i] != null) StopCoroutine(parallelEventRoutines[i]);
+        parallelEventRoutines.Clear();
+
+        HideAllDialogueUI();
+        onDialogueStateChanged?.Invoke(false);
+        SetHUDVisibility(true);
     }
 
     public void EndDialogue()
