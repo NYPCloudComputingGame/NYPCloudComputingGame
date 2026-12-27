@@ -46,24 +46,24 @@ public class CutTheWiresGame : MonoBehaviour
 
     static readonly string[] IntroLines =
     {
-        "Hold on \u2014 my Open House video was halfway to the cloud when a few lab PCs got hacked.",
-        "Slice every wire touching the red hacked PCs so it can't spread, but keep every green PC linked to the server."
+        "Slice every wire touching the red hacked PCs so the hack cannot spread.",
+        "Keep every green PC connected to the server."
     };
 
     static readonly string[] ReturnLines =
     {
-        "Back again? No worries \u2014 just slice the wires touching the red PCs and keep the green ones linked."
+        "Back again? Just slice the wires touching the red PCs and keep the green ones linked."
     };
 
     static readonly string[] Level3AddLines =
     {
-        "Wait \u2014 one of the healthy PCs got left behind with no cable!",
-        "See those dotted wires? Tap one to plug a new cable in and reconnect it to the server."
+        "Hold on. One of the healthy green PCs has no cable.",
+        "Click a dotted wire to plug in a new cable and link it back to the server."
     };
 
     static readonly string[] OutroLines =
     {
-        "All green PCs online, hacked ones locked out. My video's safely in the NYP Cloud \u2014 thanks for saving the demo!"
+        "All green PCs are online and the hacked ones are cut off. My video is safely in the cloud now. Thanks!"
     };
 
     const float MinSliceDragPixels = 15f;
@@ -1960,8 +1960,8 @@ public class CutTheWiresGame : MonoBehaviour
         if ((!canCutAny && !canAddAny) || !solvable)
         {
             string msg = (!canCutAny && !canAddAny)
-                ? "Out of moves \u2014 tap Reset to retry"
-                : "Can't solve from here \u2014 tap Reset to retry";
+                ? "Out of moves. Tap Reset to retry."
+                : "Cannot solve from here. Tap Reset to retry.";
             TriggerOutOfMovesNudge(msg);
             PlaySfx(buzzClip, 0.55f);
         }
@@ -2083,7 +2083,7 @@ public class CutTheWiresGame : MonoBehaviour
         outOfMovesActive = true;
         if (nudgeText != null)
         {
-            nudgeText.text = string.IsNullOrEmpty(message) ? "Out of moves \u2014 tap Reset to retry" : message;
+            nudgeText.text = string.IsNullOrEmpty(message) ? "Out of moves. Tap Reset to retry." : message;
             nudgeText.gameObject.SetActive(true);
         }
         if (resetButtonObj != null && !resetButtonObj.activeSelf)
@@ -2228,7 +2228,7 @@ public class CutTheWiresGame : MonoBehaviour
         {
             hintActive = false;
             foreach (var w in wires) w.isHintTarget = false;
-            TriggerOutOfMovesNudge("No moves left to fix this \u2014 tap Reset to retry!");
+            TriggerOutOfMovesNudge("No moves left to fix this. Tap Reset to retry.");
             PlaySfx(buzzClip, 0.55f);
             return;
         }

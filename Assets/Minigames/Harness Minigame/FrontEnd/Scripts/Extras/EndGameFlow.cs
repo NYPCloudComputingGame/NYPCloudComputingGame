@@ -54,8 +54,8 @@ public class EndGameFlow : MonoBehaviour
         if (BonusLeft())
         {
             OHPopup.Ask3("ALL QUESTS COMPLETE!",
-                "You brought the whole NYP Cloud back to 100% - amazing work, Junior Cloud Engineer!\n\n" +
-                "Head back to <b>Bez in the Lobby</b> to wrap up, or try Ashley's bonus <b>Build a Website</b> minigame!",
+                "You brought the NYP Cloud back to 100%! Nice work.\n\n" +
+                "Head back to <b>Bez in the Lobby</b> to wrap up, or try Ashley's bonus <b>Build a Website</b> station.",
                 "Go to Bez", "Build a Website", "Stay here",
                 TeleportToNimbus,
                 TeleportToBonusHarness,
@@ -64,7 +64,7 @@ public class EndGameFlow : MonoBehaviour
         else
         {
             OHPopup.Ask("ALL QUESTS COMPLETE!",
-                "You brought the whole NYP Cloud back to 100% - amazing work, Junior Cloud Engineer!\n\n" +
+                "You brought the NYP Cloud back to 100%! Nice work.\n\n" +
                 "Head back to <b>Bez in the Lobby</b> to wrap up your visit.",
                 "Go to Bez", "Stay here",
                 TeleportToNimbus,
@@ -132,8 +132,8 @@ public class EndGameFlow : MonoBehaviour
     void AskBonus()
     {
         OHPopup.Ask("BONUS GAME?",
-            "Thanks for saving the Open House!\n\n" +
-            "Want to visit Ashley for the bonus <b>Build a Website</b> minigame? You brief an AI to rebuild the booth website - it's optional.",
+            "Thanks for saving our Open House showcase!\n\n" +
+            "Want to visit Ashley for the optional <b>Build a Website</b> station? You give an AI clear rules to rebuild our booth website.",
             "Go to Ashley", "No thanks",
             TeleportToBonusHarness,
             () => StartCoroutine(AfterPopup(AskCourses)));

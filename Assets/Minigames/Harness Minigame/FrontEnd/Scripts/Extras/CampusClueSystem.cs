@@ -47,7 +47,7 @@ public class CampusClueSystem : MonoBehaviour
         if (collected.Count == 0) return "";
         var parts = new List<string>();
         if (collected.Contains(ClueRayPass))
-            parts.Add("Wei Li Server Pass Note (Wei Li locked himself out and hid his pass under the keyboard)");
+            parts.Add("Wei Li Maintenance Note (server room reboot slip for BYTE signed for Open House morning setup)");
         if (collected.Contains(ClueByteLog))
             parts.Add("BYTE Crash Log Printout (FATAL ERR_TRAFFIC_STORM Cloud AI Node overloaded during Open House)");
         if (collected.Contains(ClueTrafficChart))

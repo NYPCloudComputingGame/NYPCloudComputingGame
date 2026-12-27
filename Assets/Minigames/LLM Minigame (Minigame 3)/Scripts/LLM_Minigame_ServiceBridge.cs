@@ -144,7 +144,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         chatHistory.Clear();
         return new LLM_Minigame_ResponseData
         {
-            guardDialogue = "BYTE crashed in the <color=#E60012>Traffic Storm</color> inside my <color=#00A3FF>Server Room</color>. Give me one good reason to let you in!",
+            guardDialogue = "BYTE crashed in the <color=#E60012>Traffic Storm</color> inside my <color=#00A3FF>Server Room</color>. Give me one clear reason to let you in.",
             emotionKey = "Neutral", trustChange = 0f, reasonTag = "", isDeadEnd = false, deadEndReason = "",
             presetOptions = DefaultPresets()
         };
@@ -154,8 +154,8 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
     public LLM_Minigame_ResponseData CreateTutorialPresetResponse(string playerText, bool usedClue)
     {
         string reply = usedClue
-            ? "Hmm... that clue actually checks out. Alright, I am listening. Tell me more about how you will fix BYTE."
-            : "Hmm... alright, that sounds fair. Tell me a bit more about what happened so I know I can trust you.";
+            ? "Alright, that note checks out. Tell me more about what broke and how you plan to fix BYTE."
+            : "Alright, I am listening. Tell me more about what happened so I know I can trust you.";
 
         var response = new LLM_Minigame_ResponseData
         {
@@ -343,7 +343,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
             list.Add(new LLM_Minigame_PresetOption
             {
                 summaryText = "Clue: Wei Li Note",
-                fullDialogue = "I found Wei Li's note. He locked himself out by mistake and asked me to reboot BYTE."
+                fullDialogue = "I have Wei Li's maintenance note for BYTE. He asked me to check with you to reboot it safely."
             });
         }
         if (CampusClueSystem.HasClue(CampusClueSystem.ClueTrafficChart))
@@ -483,7 +483,7 @@ public class LLM_Minigame_ServiceBridge : MonoBehaviour
         {
             return new LLM_Minigame_ResponseData
             {
-                guardDialogue = "Controlled restart and zero collateral damage. Good thinking. Here is the keycard — go get BYTE back online!",
+                guardDialogue = "Safe restart with no risk to the other racks. Good thinking. Here is the keycard. Go get BYTE back online.",
                 emotionKey = "Convinced",
                 trustChange = Mathf.Max(40f, 100f - currentTrust),
                 reasonTag = "SAFE REBOOT",
