@@ -63,7 +63,7 @@ public class CutTheWiresGame : MonoBehaviour
 
     static readonly string[] OutroLines =
     {
-        "All green PCs are online and the hacked ones are cut off. My video is safely in the cloud now. Thanks!"
+        "All green PCs are online and the hacked ones are cut off! My video is safely in the cloud now, thanks a ton!"
     };
 
     const float MinSliceDragPixels = 15f;

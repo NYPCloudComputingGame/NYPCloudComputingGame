@@ -97,24 +97,24 @@ public class HarnessMinigame : MonoBehaviour
 
     static readonly string[] StoryIntroLines =
     {
-        "There it is. Error 503 right before Open House doors open.",
-        "Let's use the AI builder to put up a clean booth page fast."
+        "Look at that giant Error 503 right before Open House doors open!",
+        "Let's team up and build a fresh, clean booth page with our AI builder!"
     };
 
     static readonly string[] BuilderTipLines =
     {
-        "Pick one Role, one Brief, and one Rules card so the AI knows what to build, then click Generate."
+        "Pick one Role, one Brief, and one Rules card so the AI knows what to build, then click Generate!"
     };
 
     static readonly string[] YourTurnTipLines =
     {
-        "Now it is your turn. Pick a topic, colour, style, and up to two sections on the left.",
-        "Your custom AI prompt updates live on the right. Click Build It For Real when you are done."
+        "Now it is your turn! Pick a topic, colour, style, and up to two sections on the left.",
+        "Watch your custom AI prompt build live on the right, then click Build It For Real!"
     };
 
     static readonly string[] HandoffTipLines =
     {
-        "Your prompt is ready. You can preview it here, try SUMO, or head back to the map."
+        "Your prompt is all set! Try previewing it here, open SUMO, or head back to the map!"
     };
 
     void Awake()
@@ -765,9 +765,9 @@ public class HarnessMinigame : MonoBehaviour
                 StartCoroutine(PopScaleRoutine(builderContinueButton.GetComponent<RectTransform>(), 0.24f));
             }
             PlayAshleyDialogue(
-                new[] { "Nice. Clean, easy to read on a phone, and visitors can find our booth. Click Continue." },
+                new[] { "Awesome! Clean, easy to read on a phone, and visitors can find our booth! Click Continue!" },
                 null,
-                "Ashley confirms your booth page looks good and tells you to click Continue.");
+                "Ashley confirms your booth page looks great and tells you to click Continue.");
         }
         else
         {

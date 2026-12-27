@@ -941,13 +941,13 @@ public class AlgorithmChef : MonoBehaviour
         int sorted = order.Count - lost.Count;
         Play(completeClip);
         string line1 = sorted == order.Count
-            ? "Nice work! You matched all " + order.Count + " students with the right NYP skills."
-            : "Good job! You sorted " + sorted + " of " + order.Count + " students and got our kiosk working again.";
+            ? "Awesome! You matched all " + order.Count + " students with the right NYP skills!"
+            : "Nice work! You sorted " + sorted + " of " + order.Count + " students and got our kiosk working again!";
         PlayAdaDialogue(
             new[]
             {
                 line1,
-                "Career Match is back online. Let's head back."
+                "Career Match is back online! Let's head back!"
             },
             () => QuestNavigator.FinishQuest(questName),
             "Ada thanks you for fixing Career Match and sends you back."
