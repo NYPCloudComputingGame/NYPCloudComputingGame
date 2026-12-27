@@ -94,7 +94,7 @@ public class LLM_Minigame_AudioManager : MonoBehaviour
                 sfxSource.Stop();
                 sfxSource.clip = uiButtonClick;
                 sfxSource.pitch = 1.32f;
-                sfxSource.volume = 0.22f;
+                sfxSource.volume = 0.11f;
                 sfxSource.Play();
             }
         }

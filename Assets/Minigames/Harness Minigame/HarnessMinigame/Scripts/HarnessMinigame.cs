@@ -97,25 +97,24 @@ public class HarnessMinigame : MonoBehaviour
 
     static readonly string[] StoryIntroLines =
     {
-        "Ugh, the Traffic Storm hit our Open House website too! Look at that giant 503 error.",
-        "Bez said you already helped fix the other booths, so you're my last hope \u2014 doors open in minutes!",
-        "Our AI website builder can spin up a fresh booth page in seconds, if we set up its harness right."
+        "Look at that giant Error 503 right before Open House doors open!",
+        "Let's team up and build a fresh, clean booth page with our AI builder!"
     };
 
     static readonly string[] BuilderTipLines =
     {
-        "Think of a harness like briefing a teammate: pick a Role, a Brief, and Rules, then hit Generate!"
+        "Pick one Role, one Brief, and one Rules card so the AI knows what to build, then click Generate!"
     };
 
     static readonly string[] YourTurnTipLines =
     {
-        "Now it's your turn! Pick a topic, colour theme, vibe, and up to two must-have sections on the left.",
-        "Watch your custom AI prompt build itself live on the right, then hit Build It For Real when you're ready!"
+        "Now it is your turn! Pick a topic, colour, style, and up to two sections on the left.",
+        "Watch your custom AI prompt build live on the right, then click Build It For Real!"
     };
 
     static readonly string[] HandoffTipLines =
     {
-        "Your custom harness prompt is ready! Try publishing a simulated preview, try SUMO, or head back to the map."
+        "Your prompt is all set! Try previewing it here, open SUMO, or head back to the map!"
     };
 
     void Awake()
@@ -696,7 +695,7 @@ public class HarnessMinigame : MonoBehaviour
         if (generating || dialogueActive || transitioning) return;
         if (role < 0 || brief < 0 || rules < 0)
         {
-            PlayAshleyDialogue(new[] { "Hold up \u2014 pick one card in every row first!" }, null, "Ashley reminds you to select one card in each row before generating.");
+            PlayAshleyDialogue(new[] { "Pick one card in every row first." }, null, "Ashley reminds you to pick one card in each row before generating.");
             return;
         }
         generating = true;
@@ -766,9 +765,9 @@ public class HarnessMinigame : MonoBehaviour
                 StartCoroutine(PopScaleRoutine(builderContinueButton.GetComponent<RectTransform>(), 0.24f));
             }
             PlayAshleyDialogue(
-                new[] { "Boom! Clean, phone-friendly, and visitors can actually find our booth now. Hit Continue!" },
+                new[] { "Awesome! Clean, easy to read on a phone, and visitors can find our booth! Click Continue!" },
                 null,
-                "Ashley confirms your booth page looks great and tells you to press Continue.");
+                "Ashley confirms your booth page looks great and tells you to click Continue.");
         }
         else
         {
@@ -783,9 +782,9 @@ public class HarnessMinigame : MonoBehaviour
                 if (!rulesOk) bad.Add("RULES");
                 string badJoin = string.Join(" and ", bad);
                 PlayAshleyDialogue(
-                    new[] { "Hmm, not quite! Check the " + badJoin + " row, then hit Generate again." },
+                    new[] { "Not quite right. Check the " + badJoin + " row, then click Generate again." },
                     null,
-                    "Ashley points out which rows need adjusting before generating again.");
+                    "Ashley points out which rows need fixing before generating again.");
             }
         }
     }

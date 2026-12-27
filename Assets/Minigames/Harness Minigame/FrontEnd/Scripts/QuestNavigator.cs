@@ -103,6 +103,7 @@ public class QuestNavigator : MonoBehaviour
     public void OpenMinigameFromMainMenu(string sceneName, string displayName)
     {
         if (string.IsNullOrEmpty(sceneName)) { ShowBanner("Coming soon"); return; }
+        VisitorSessionTimer.NotifySessionStarted();
         LaunchedFromMainMenu = true;
         PendingReopenMinigames = false;
         lastQuest = null;

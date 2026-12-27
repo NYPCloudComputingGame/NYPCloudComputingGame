@@ -183,7 +183,7 @@ public class GameAudio : MonoBehaviour
         Instance.uiHoverSource.Stop();
         Instance.uiHoverSource.clip = clip;
         Instance.uiHoverSource.pitch = 1.32f;
-        Instance.uiHoverSource.volume = Mathf.Clamp01(Instance.sfxVolume * 0.22f);
+        Instance.uiHoverSource.volume = Mathf.Clamp01(Instance.sfxVolume * 0.11f);
         Instance.uiHoverSource.Play();
     }
     public static void PlayInteract() { if (Instance) Instance.Play(Instance.interact, 0.38f, 1f); }

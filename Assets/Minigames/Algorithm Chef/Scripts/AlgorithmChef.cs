@@ -273,11 +273,11 @@ public class AlgorithmChef : MonoBehaviour
         PlayAdaDialogue(
             new[]
             {
-                "The Traffic Storm scrambled our Open House course kiosk, so students are getting random cards!",
-                "Compare each card's skill against the student's 3 skills on the left. Recommend matches and reject the rest."
+                "Check each card against the student's 3 skills on the left.",
+                "Click Recommend when the skill matches, and Reject for everything else."
             },
             () => introDone = true,
-            "Ada asks you to help fix the scrambled course kiosk by comparing each card against the student's 3 skills on the left."
+            "Ada explains how to compare each card against the student's 3 skills on the left."
         );
         while (!introDone) yield return null;
 
@@ -941,16 +941,16 @@ public class AlgorithmChef : MonoBehaviour
         int sorted = order.Count - lost.Count;
         Play(completeClip);
         string line1 = sorted == order.Count
-            ? "Awesome work! You matched all " + order.Count + " students with the right NYP skills!"
-            : "Nice job! You sorted " + sorted + " of " + order.Count + " students and got our course kiosk running again!";
+            ? "Awesome! You matched all " + order.Count + " students with the right NYP skills!"
+            : "Nice work! You sorted " + sorted + " of " + order.Count + " students and got our kiosk working again!";
         PlayAdaDialogue(
             new[]
             {
                 line1,
-                "NYP's course-matching kiosk is back online. Let's head back!"
+                "Career Match is back online! Let's head back!"
             },
             () => QuestNavigator.FinishQuest(questName),
-            "Ada congratulates you on fixing the course kiosk and sends you back."
+            "Ada thanks you for fixing Career Match and sends you back."
         );
     }
 
@@ -1159,7 +1159,7 @@ public class AlgorithmChef : MonoBehaviour
             if (!btn.interactable) return;
             rt.localScale = Vector3.one * 1.04f;
             if (img != null && hoverSprite != null) img.sprite = hoverSprite;
-            if (GameAudio.Instance == null) PlayPitched(clickClip, 0.16f, 1.32f);
+            if (GameAudio.Instance == null) PlayPitched(clickClip, 0.09f, 1.32f);
         });
         trig.triggers.Add(enter);
 
