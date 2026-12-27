@@ -139,15 +139,21 @@ public class EndGameFlow : MonoBehaviour
             () => StartCoroutine(AfterPopup(AskCourses)));
     }
 
+    static bool IsMobile() => DeviceDetect.IsMobile || MobileControls.IsMobileActive || BuildFlavor.PhoneControls;
+
     // 2. show hall of fame or end game choice after bez ending talk
     void AskCourses()
     {
         WaitingForNimbus = false;
         BonusAccepted = false;
+        string body = IsMobile()
+            ? "Want to visit the Hall of Fame and explore NYP's School of Information Technology courses?\n\n" +
+              "Pick any course from the list to jump in and read about it at your own pace, or end and log out whenever you are ready."
+            : "Want to visit the Hall of Fame and explore NYP's School of Information Technology courses?\n\n" +
+              "Pick any course from the list to jump in and read about it. You'll have " +
+              Mathf.RoundToInt(HallSeconds / 60f) + " minutes, or you can end and log out now.";
         OHPopup.Ask("EXPLORE THE HALL OF FAME?",
-            "Want to visit the Hall of Fame and explore NYP's School of Information Technology courses?\n\n" +
-            "Pick any course from the list to jump in and read about it. You'll have " +
-            Mathf.RoundToInt(HallSeconds / 60f) + " minutes, or you can end and log out now.",
+            body,
             "Go to Hall of Fame", "End / Log Out", StartHall, () => EndGame("Thanks for playing!"));
     }
 
@@ -170,6 +176,14 @@ public class EndGameFlow : MonoBehaviour
 
     void StartHall()
     {
+        // mobile visitors explore freely with no countdown timer or forced logout
+        if (IsMobile())
+        {
+            HallLocked = false;
+            ShowTimer(false);
+            if (QuestNavigator.Instance != null) QuestNavigator.Instance.GoToHallOfFame();
+            return;
+        }
         HallLocked = true;
         endsAt = Time.unscaledTime + HallSeconds;
         // no way back out: hide the teleport pads (they come back when the game resets)

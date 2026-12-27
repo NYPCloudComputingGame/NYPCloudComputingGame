@@ -81,8 +81,19 @@ public class VisitorSessionTimer : MonoBehaviour
         }
     }
 
+    static bool IsMobile()
+    {
+        return DeviceDetect.IsMobile || MobileControls.IsMobileActive || BuildFlavor.PhoneControls;
+    }
+
     void StartSession()
     {
+        if (IsMobile())
+        {
+            ResetInternal();
+            return;
+        }
+
         string currentId = AccountManager.LoggedIn && AccountManager.Current != null
             ? AccountManager.Current.email
             : "guest";
@@ -124,10 +135,11 @@ public class VisitorSessionTimer : MonoBehaviour
 
     void Update()
     {
-        // never show or run the timer on the main menu
-        if (IsOnMainMenu())
+        // never show or run on mobile and always reset back to 0:00 when on the main menu
+        if (IsMobile() || IsOnMainMenu())
         {
-            SetVisible(false);
+            if (hasStarted) ResetInternal();
+            else SetVisible(false);
             return;
         }
 
