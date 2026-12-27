@@ -1159,7 +1159,7 @@ public class AlgorithmChef : MonoBehaviour
             if (!btn.interactable) return;
             rt.localScale = Vector3.one * 1.04f;
             if (img != null && hoverSprite != null) img.sprite = hoverSprite;
-            if (GameAudio.Instance == null) PlayPitched(clickClip, 0.16f, 1.32f);
+            if (GameAudio.Instance == null) PlayPitched(clickClip, 0.09f, 1.32f);
         });
         trig.triggers.Add(enter);
 

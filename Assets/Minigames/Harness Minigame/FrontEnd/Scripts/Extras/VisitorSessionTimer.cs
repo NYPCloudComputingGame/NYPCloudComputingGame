@@ -115,20 +115,29 @@ public class VisitorSessionTimer : MonoBehaviour
         SetVisible(false);
     }
 
+    bool IsOnMainMenu()
+    {
+        if (QuestNavigator.PendingReopenMinigames) return true;
+        var fe = FrontEndUI.Instance;
+        return fe != null && fe.frontEndRoot != null && fe.frontEndRoot.activeInHierarchy;
+    }
+
     void Update()
     {
-        if (!hasStarted)
+        // never show or run the timer on the main menu
+        if (IsOnMainMenu())
         {
-            // auto start if playing directly in editor without main menu open
-            var fe = FrontEndUI.Instance;
-            bool onHome = fe != null && fe.frontEndRoot != null && fe.frontEndRoot.activeInHierarchy;
-            if (fe != null && !onHome && !FrontEndUI.IsMenuInputLocked)
-            {
-                StartSession();
-            }
+            SetVisible(false);
             return;
         }
 
+        if (!hasStarted)
+        {
+            SetVisible(false);
+            return;
+        }
+
+        SetVisible(true);
         elapsedSeconds += Time.unscaledDeltaTime;
         RefreshDisplay(force: false);
         UpdateSafePosition();

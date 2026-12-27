@@ -379,7 +379,7 @@ public class LLM_Minigame_Manager : MonoBehaviour
         LLM_Minigame_AudioManager.Instance?.PlayDeadEnd();
 
         string explanation = string.IsNullOrEmpty(deadEndExplanation) 
-            ? "Your story has fallen apart. Mr. Tan caught you in a contradiction." 
+            ? "Your story has fallen apart. Mr Tan caught you in a contradiction." 
             : deadEndExplanation;
 
         deadEndModal.ShowModal(

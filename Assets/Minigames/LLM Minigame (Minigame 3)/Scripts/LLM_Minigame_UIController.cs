@@ -689,9 +689,9 @@ public class LLM_Minigame_UIController : MonoBehaviour
 
         while (true)
         {
-            if (dotCount == 1) dialogueText.text = "Mr. Tan is thinking.";
-            else if (dotCount == 2) dialogueText.text = "Mr. Tan is thinking..";
-            else dialogueText.text = "Mr. Tan is thinking...";
+            if (dotCount == 1) dialogueText.text = "Mr Tan is thinking.";
+            else if (dotCount == 2) dialogueText.text = "Mr Tan is thinking..";
+            else dialogueText.text = "Mr Tan is thinking...";
 
             dotCount++;
             if (dotCount > 3) dotCount = 1;

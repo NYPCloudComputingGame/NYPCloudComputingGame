@@ -303,7 +303,7 @@ public class CampusStoryDirector : MonoBehaviour
         TryStationArrivalCheck(playerZone, playerPos, "NPC 1 - Server Admin", "LLM Game", "Wei Li",
             new[]
             {
-                "Psst, over here! Keep it low, Mr. Tan is right down the hall. Come talk to me when you are ready!"
+                "Psst, over here! Keep it low, Mr Tan is right down the hall. Come talk to me when you are ready!"
             });
 
         TryStationArrivalCheck(playerZone, playerPos, "Station - Harness Game", "Harness Game", "Ashley",
@@ -512,7 +512,7 @@ public class CampusStoryDirector : MonoBehaviour
 
         var lines = BuildCorridorOpeningLines(playerEntryStop, exitRight);
         bool finished = false;
-        dm.StartDialogue(lines, () => finished = true, "Mr. Tan warns Bez that the Open House demos are broken and walks off. Bez notices you and hurries toward the lobby.");
+        dm.StartDialogue(lines, () => finished = true, "Mr Tan warns Bez that the Open House demos are broken and walks off. Bez notices you and hurries toward the lobby.");
 
         while (!finished)
             yield return null;
@@ -782,7 +782,7 @@ public class CampusStoryDirector : MonoBehaviour
         var list = new List<DialogueLine>();
 
         // brief beat then player walks in from off screen left while mr tan confronts nimbus
-        var line1 = QuestNpcState.Line("Mr. Tan", "Bez. Doors open in ten minutes. Why are our showcase stations still down?", expression: "sus");
+        var line1 = QuestNpcState.Line("Mr Tan", "Bez. Doors open in ten minutes. Why are our showcase stations still down?", expression: "sus");
         line1.cutsceneEvents.Add(new DialogueCutsceneEvent
         {
             type = CutsceneEventType.Wait,
@@ -809,10 +809,10 @@ public class CampusStoryDirector : MonoBehaviour
         });
         list.Add(line1);
 
-        list.Add(QuestNpcState.Line("Bez", "Sorry, Mr. Tan! An early wave of QR scans overloaded the NYP Cloud, and everything broke at once."));
+        list.Add(QuestNpcState.Line("Bez", "Sorry, Mr Tan! An early wave of QR scans overloaded the NYP Cloud, and everything broke at once."));
 
         // mr tan warns nimbus and walks off right and despawns
-        var line3 = QuestNpcState.Line("Mr. Tan", "Parents and students are already downstairs. Fix every station before we open.", expression: "thinking");
+        var line3 = QuestNpcState.Line("Mr Tan", "Parents and students are already downstairs. Fix every station before we open.", expression: "thinking");
         line3.cutsceneEvents.Add(new DialogueCutsceneEvent
         {
             type = CutsceneEventType.MoveNpc,
@@ -995,17 +995,17 @@ public class CampusStoryDirector : MonoBehaviour
             intro: new List<DialogueLine>
             {
                 QuestNpcState.Line("Wei Li", "Hey! I am Wei Li. BYTE just crashed from the early Open House QR rush and needs a quick reboot inside the Server Room."),
-                QuestNpcState.Line("Wei Li", "I already tried asking Mr. Tan to open the door, but I forgot to bring proof and he turned me right back!"),
-                QuestNpcState.Line("Wei Li", "He is definitely not listening to me right now. Check BYTE's terminal first for the error code, then see if you can talk to Mr. Tan calmly!"),
-                QuestNpcState.Line("Wei Li", "If you spot any lab logs or my maintenance note around the rooms, grab those too! Mr. Tan loves solid facts.")
+                QuestNpcState.Line("Wei Li", "I already tried asking Mr Tan to open the door, but I forgot to bring proof and he turned me right back!"),
+                QuestNpcState.Line("Wei Li", "He is definitely not listening to me right now. Check BYTE's terminal first for the error code, then see if you can talk to Mr Tan calmly!"),
+                QuestNpcState.Line("Wei Li", "If you spot any lab logs or my maintenance note around the rooms, grab those too! Mr Tan loves solid facts.")
             },
             reentry: new List<DialogueLine>
             {
-                QuestNpcState.Line("Wei Li", "Check BYTE's terminal right over there, then talk to Mr. Tan by the door! Any notes or logs you find in the labs will really help.")
+                QuestNpcState.Line("Wei Li", "Check BYTE's terminal right over there, then talk to Mr Tan by the door! Any notes or logs you find in the labs will really help.")
             },
             done: new List<DialogueLine>
             {
-                QuestNpcState.Line("Wei Li", "No way, you actually got Mr. Tan to say yes and reboot BYTE?! You are a lifesaver!"),
+                QuestNpcState.Line("Wei Li", "No way, you actually got Mr Tan to say yes and reboot BYTE?! You are a lifesaver!"),
                 QuestNpcState.Line("Wei Li", "Seriously, thanks for handling that! You just saved me from another lecture!")
             });
 
@@ -1014,11 +1014,11 @@ public class CampusStoryDirector : MonoBehaviour
             {
                 QuestNpcState.Line("BYTE", "Warning! Traffic overload detected. Running at two percent capacity."),
                 QuestNpcState.Line("BYTE", "Error code is ERR_TRAFFIC_STORM. My server inside the Server Room needs a manual reboot."),
-                QuestNpcState.Line("BYTE", "Mr. Tan holds the Server Room keycard. Please tell him the error code so I can restart!")
+                QuestNpcState.Line("BYTE", "Mr Tan holds the Server Room keycard. Please tell him the error code so I can restart!")
             },
             reentry: new List<DialogueLine>
             {
-                QuestNpcState.Line("BYTE", "Still offline! Please tell Mr. Tan by the Server Room door that I have error ERR_TRAFFIC_STORM.")
+                QuestNpcState.Line("BYTE", "Still offline! Please tell Mr Tan by the Server Room door that I have error ERR_TRAFFIC_STORM.")
             },
             wait: new List<DialogueLine>
             {
@@ -1033,22 +1033,22 @@ public class CampusStoryDirector : MonoBehaviour
         ApplyQuestNpc("NPC 3 - Mr. Tan",
             intro: new List<DialogueLine>
             {
-                QuestNpcState.Line("Mr. Tan", "Hold on. Visitors are not allowed near the Server Room.", expression: "sus"),
-                QuestNpcState.Line("Mr. Tan", "You say BYTE crashed inside and needs a reboot?", expression: "thinking"),
-                QuestNpcState.Line("Mr. Tan", "I do not open this door without clear facts. Tell me why I should trust you.", expression: "thinking")
+                QuestNpcState.Line("Mr Tan", "Hold on. Visitors are not allowed near the Server Room.", expression: "sus"),
+                QuestNpcState.Line("Mr Tan", "You say BYTE crashed inside and needs a reboot?", expression: "thinking"),
+                QuestNpcState.Line("Mr Tan", "I do not open this door without clear facts. Tell me why I should trust you.", expression: "thinking")
             },
             reentry: new List<DialogueLine>
             {
-                QuestNpcState.Line("Mr. Tan", "The Server Room is still locked. Give me a clear, logical reason to open it.", expression: "sus")
+                QuestNpcState.Line("Mr Tan", "The Server Room is still locked. Give me a clear, logical reason to open it.", expression: "sus")
             },
             wait: new List<DialogueLine>
             {
-                QuestNpcState.Line("Mr. Tan", "Hold on. The Server Room is off limits to visitors.", expression: "sus"),
-                QuestNpcState.Line("Mr. Tan", "If something actually broke, check with Wei Li or BYTE first. I need facts.", expression: "neutral")
+                QuestNpcState.Line("Mr Tan", "Hold on. The Server Room is off limits to visitors.", expression: "sus"),
+                QuestNpcState.Line("Mr Tan", "If something actually broke, check with Wei Li or BYTE first. I need facts.", expression: "neutral")
             },
             done: new List<DialogueLine>
             {
-                QuestNpcState.Line("Mr. Tan", "BYTE is back online and nothing caught fire. Good work. Do not touch anything else on your way out.", expression: "convinced")
+                QuestNpcState.Line("Mr Tan", "BYTE is back online and nothing caught fire. Good work. Do not touch anything else on your way out.", expression: "convinced")
             });
 
         ApplyQuestNpc("Station - Harness Game",
@@ -1105,7 +1105,7 @@ public class CampusStoryDirector : MonoBehaviour
         switch (clueId)
         {
             case "ray_pass":
-                text = "[MAINTENANCE NOTE] Wei Li's server room reboot slip for BYTE. Signed for Open House morning setup. Useful proof for Mr. Tan.";
+                text = "[MAINTENANCE NOTE] Wei Li's server room reboot slip for BYTE. Signed for Open House morning setup. Useful proof for Mr Tan.";
                 break;
             case "byte_log":
                 text = "[CRASH LOG] Error ERR_TRAFFIC_STORM. Cloud AI node frozen at 9:02 AM. Manual reboot required inside the Server Room.";

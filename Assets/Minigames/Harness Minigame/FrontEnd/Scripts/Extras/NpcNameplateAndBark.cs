@@ -78,7 +78,7 @@ public class NpcNameplateAndBark : MonoBehaviour
         if (parentObjName == "Station - Harness Game") return "Ashley";
         if (parentObjName == "NPC 1 - Server Admin") return "Wei Li";
         if (parentObjName == "NPC 2 - AI Assistant") return "BYTE";
-        if (parentObjName == "NPC 3 - Mr. Tan") return "Mr. Tan";
+        if (parentObjName == "NPC 3 - Mr. Tan") return "Mr Tan";
         if (parentObjName == "NPC - Lobby Guide") return "Bez";
 
         if (string.IsNullOrEmpty(rawText)) return "";
