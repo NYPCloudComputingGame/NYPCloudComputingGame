@@ -158,16 +158,21 @@ public class VisitorSessionTimer : MonoBehaviour
     void RefreshDisplay(bool force)
     {
         if (timeText == null) return;
-        int totalSec = Mathf.FloorToInt(elapsedSeconds);
-        bool overLimit = elapsedSeconds >= LimitSeconds;
-        if (!force && totalSec == lastDisplayedSecond && overLimit == wasOverLimit) return;
+        float remaining = LimitSeconds - elapsedSeconds;
+        bool overLimit = remaining <= 0f;
+        int displaySec = overLimit
+            ? -Mathf.FloorToInt(elapsedSeconds - LimitSeconds)
+            : Mathf.CeilToInt(remaining);
 
-        lastDisplayedSecond = totalSec;
+        if (!force && displaySec == lastDisplayedSecond && overLimit == wasOverLimit) return;
+
+        lastDisplayedSecond = displaySec;
         wasOverLimit = overLimit;
 
-        int mins = totalSec / 60;
-        int secs = totalSec % 60;
-        timeText.text = mins + ":" + secs.ToString("00");
+        int absSec = Mathf.Abs(displaySec);
+        int mins = absSec / 60;
+        int secs = absSec % 60;
+        timeText.text = (displaySec < 0 ? "-" : "") + mins + ":" + secs.ToString("00");
         timeText.color = overLimit ? TextOver : TextNormal;
         if (bgImg != null) bgImg.color = overLimit ? BgOver : BgNormal;
         if (borderImg != null) borderImg.color = overLimit ? BorderOver : BorderNormal;
@@ -212,7 +217,7 @@ public class VisitorSessionTimer : MonoBehaviour
         pillRect.anchorMax = new Vector2(0f, 1f);
         pillRect.pivot = new Vector2(0f, 1f);
         pillRect.anchoredPosition = new Vector2(16f, -14f);
-        pillRect.sizeDelta = new Vector2(126f, 44f);
+        pillRect.sizeDelta = new Vector2(138f, 44f);
 
         borderImg = pillObj.GetComponent<Image>();
         borderImg.color = BorderNormal;
@@ -244,7 +249,7 @@ public class VisitorSessionTimer : MonoBehaviour
         timeText.fontStyle = FontStyles.Bold;
         timeText.alignment = TextAlignmentOptions.Center;
         timeText.color = TextNormal;
-        timeText.text = "0:00";
+        timeText.text = "15:00";
         timeText.raycastTarget = false;
     }
 }
